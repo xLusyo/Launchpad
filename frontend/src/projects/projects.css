@@ -265,7 +265,8 @@ main > .project-workspace {
 
 @media (max-width: 900px) {
   .shell:has(.projects-main) {
-    grid-template-columns: 145px minmax(0, 1fr);
+    --expanded-sidebar-width: 145px;
+    --expanded-sidebar-padding: 8px;
   }
 }
 

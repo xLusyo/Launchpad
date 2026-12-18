@@ -115,11 +115,3 @@
 .integration-rule-form {
   padding-top: 8px;
 }
-
-.inbox-badge {
-  margin-left: auto;
-  border-radius: 8px;
-  padding: 1px 5px;
-  background: var(--mint);
-  font-size: 11px;
-}

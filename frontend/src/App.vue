@@ -1,16 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, shallowRef } from "vue";
 import { invoke } from "@tauri-apps/api/core";
-import {
-  House,
-  Settings,
-  Globe2,
-  ArrowRight,
-  Layers,
-  Users,
-  Bell,
-  Plug,
-} from "lucide-vue-next";
+import { Globe2, ArrowRight } from "lucide-vue-next";
 import {
   calendar,
   clock,
@@ -21,6 +12,7 @@ import {
 import PreferencesForm from "./PreferencesForm.vue";
 import StartupSettings from "./StartupSettings.vue";
 import DatabaseBackups from "./DatabaseBackups.vue";
+import MainSidebar, { type WorkspacePage } from "./MainSidebar.vue";
 import ProjectWorkspace from "./projects/ProjectWorkspace.vue";
 import ProjectDashboard from "./projects/advanced/ProjectDashboard.vue";
 import CrmWorkspace from "./integrations/CrmWorkspace.vue";
@@ -32,9 +24,7 @@ import type {
 } from "./projects/organization";
 const saved = ref<Preferences>();
 const error = ref("");
-const page = ref<
-  "home" | "projects" | "crm" | "inbox" | "integrations" | "settings"
->("home");
+const page = ref<WorkspacePage>("home");
 const unread = ref(0);
 const now = ref(new Date());
 const detected = ref(systemZone());
@@ -106,60 +96,7 @@ onMounted(() => {
 </script>
 <template>
   <div class="shell" :data-theme="saved?.theme ?? 'system'">
-    <aside class="flex flex-col gap-2">
-      <strong class="flex items-center gap-3 mb-10"
-        ><span class="brand">Λ</span> Launchpad</strong
-      >
-      <small>Workspace</small>
-      <button
-        :class="{ active: page === 'home' }"
-        :disabled="restoring"
-        @click="page = 'home'"
-      >
-        <House />Home
-      </button>
-      <button
-        :class="{ active: page === 'projects' }"
-        :disabled="restoring"
-        @click="page = 'projects'"
-      >
-        <Layers />Projects
-      </button>
-      <button
-        :class="{ active: page === 'crm' }"
-        :disabled="restoring"
-        @click="page = 'crm'"
-      >
-        <Users />CRM
-      </button>
-      <button
-        :class="{ active: page === 'inbox' }"
-        :disabled="restoring"
-        @click="page = 'inbox'"
-      >
-        <Bell />Inbox
-        <span
-          v-if="unread"
-          class="inbox-badge"
-          :aria-label="unread + ' unread'"
-          >{{ unread }}</span
-        >
-      </button>
-      <button
-        :class="{ active: page === 'integrations' }"
-        :disabled="restoring"
-        @click="page = 'integrations'"
-      >
-        <Plug />Integrations
-      </button>
-      <button
-        :class="{ active: page === 'settings' }"
-        :disabled="restoring"
-        @click="page = 'settings'"
-      >
-        <Settings />Settings
-      </button>
-    </aside>
+    <MainSidebar v-model:page="page" :unread="unread" :restoring="restoring" />
     <main :class="{ 'projects-main': page === 'projects' && saved }">
       <div v-if="error" role="alert">
         {{ error }}<button @click="load">Retry</button>
