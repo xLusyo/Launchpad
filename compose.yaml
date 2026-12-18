@@ -6,24 +6,4 @@ services:
     volumes:
       - .:/workspace
     environment:
-      DATABASE_URL: "postgres://app:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/app"
-    depends_on:
-      postgres:
-        condition: service_healthy
-
-  postgres:
-    image: postgres:17-bookworm
-    environment:
-      POSTGRES_USER: app
-      POSTGRES_DB: app
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "app", "-d", "app"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
-
-volumes:
-  postgres_data:
+      DATABASE_URL: "sqlite://all-in-one.sqlite3?mode=rwc"

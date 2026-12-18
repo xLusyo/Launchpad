@@ -1,0 +1,24 @@
+{
+  "productName": "All in One",
+  "identifier": "local.lusyo.allinone",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:5173",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "frontend/dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "All in One",
+        "width": 1120,
+        "height": 760,
+        "minWidth": 740,
+        "minHeight": 560
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self' ipc: http://ipc.localhost; style-src 'self' 'unsafe-inline'; img-src 'self' data:"
+    }
+  }
+}

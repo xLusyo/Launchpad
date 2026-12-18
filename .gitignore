@@ -1,1 +1,10 @@
 .env
+/all-in-one.sqlite3
+/all-in-one.sqlite3-journal
+/all-in-one.sqlite3-wal
+/all-in-one.sqlite3-shm
+
+/target/
+/gen/
+/frontend/node_modules/
+/frontend/dist/
