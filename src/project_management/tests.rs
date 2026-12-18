@@ -1,0 +1,180 @@
+use super::{repository::change, Change, Kind, Organization};
+use sqlx::SqlitePool;
+
+async fn create(pool: &SqlitePool, kind: Kind, name: &str, parent_id: Option<i64>) -> Organization {
+    change(
+        pool,
+        Change::Create {
+            kind,
+            name: name.into(),
+            parent_id,
+        },
+    )
+    .await
+    .unwrap()
+}
+
+fn id(organization: &Organization, name: &str) -> i64 {
+    organization
+        .items
+        .iter()
+        .find(|item| item.name == name)
+        .unwrap()
+        .id
+}
+
+#[tokio::test]
+async fn moves_and_reorders_lists_without_recreating_statuses() {
+    let pool = crate::database::connect("sqlite::memory:").await.unwrap();
+    let space = id(&create(&pool, Kind::Space, "Work", None).await, "Work");
+    let folder = id(
+        &create(&pool, Kind::Folder, "Clients", Some(space)).await,
+        "Clients",
+    );
+    let first = id(
+        &create(&pool, Kind::List, "First", Some(space)).await,
+        "First",
+    );
+    let organization = create(&pool, Kind::List, "Second", Some(folder)).await;
+    let second = id(&organization, "Second");
+    let original_status_ids: Vec<_> = organization
+        .statuses
+        .iter()
+        .map(|status| status.id)
+        .collect();
+    let organization = change(
+        &pool,
+        Change::Move {
+            id: first,
+            parent_id: Some(folder),
+            before_id: Some(second),
+        },
+    )
+    .await
+    .unwrap();
+    let siblings: Vec<_> = organization
+        .items
+        .iter()
+        .filter(|item| item.parent_id == Some(folder))
+        .map(|item| item.id)
+        .collect();
+    assert_eq!(siblings, [first, second]);
+    assert_eq!(
+        organization
+            .statuses
+            .iter()
+            .map(|status| status.id)
+            .collect::<Vec<_>>(),
+        original_status_ids
+    );
+    let statuses: Vec<_> = organization
+        .statuses
+        .iter()
+        .filter(|status| status.list_id == first)
+        .map(|status| status.name.as_str())
+        .collect();
+    assert_eq!(statuses, ["To Do", "In Progress", "In Review", "Completed"]);
+    assert!(change(
+        &pool,
+        Change::Move {
+            id: folder,
+            parent_id: Some(second),
+            before_id: None
+        }
+    )
+    .await
+    .is_err());
+    assert!(change(
+        &pool,
+        Change::Move {
+            id: first,
+            parent_id: Some(space),
+            before_id: Some(second)
+        }
+    )
+    .await
+    .is_err());
+}
+
+#[tokio::test]
+async fn restoring_parent_preserves_individually_archived_children() {
+    let pool = crate::database::connect("sqlite::memory:").await.unwrap();
+    let space = id(&create(&pool, Kind::Space, "Work", None).await, "Work");
+    let folder = id(
+        &create(&pool, Kind::Folder, "Clients", Some(space)).await,
+        "Clients",
+    );
+    let list = id(
+        &create(&pool, Kind::List, "Website", Some(folder)).await,
+        "Website",
+    );
+    change(&pool, Change::Archive { id: folder }).await.unwrap();
+    change(&pool, Change::Archive { id: space }).await.unwrap();
+    assert!(change(&pool, Change::Restore { id: folder }).await.is_err());
+    assert!(change(
+        &pool,
+        Change::Rename {
+            id: list,
+            name: "Hidden".into()
+        }
+    )
+    .await
+    .is_err());
+    assert!(change(
+        &pool,
+        Change::Create {
+            kind: Kind::List,
+            name: "Hidden".into(),
+            parent_id: Some(folder)
+        }
+    )
+    .await
+    .is_err());
+    change(&pool, Change::Restore { id: space }).await.unwrap();
+    let active: Vec<i64> = sqlx::query_scalar("SELECT id FROM active_project_items")
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    assert_eq!(active, [space]);
+    change(&pool, Change::Restore { id: folder }).await.unwrap();
+    let active: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM active_project_items")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(active, 3);
+}
+
+#[tokio::test]
+async fn validates_names_and_parents_when_creating_or_renaming() {
+    let pool = crate::database::connect("sqlite::memory:").await.unwrap();
+    assert!(change(
+        &pool,
+        Change::Create {
+            kind: Kind::Folder,
+            name: "Orphan".into(),
+            parent_id: None
+        }
+    )
+    .await
+    .is_err());
+    let space = id(&create(&pool, Kind::Space, "  Work  ", None).await, "Work");
+    assert!(change(
+        &pool,
+        Change::Rename {
+            id: space,
+            name: "   ".into()
+        }
+    )
+    .await
+    .is_err());
+    let renamed = change(
+        &pool,
+        Change::Rename {
+            id: space,
+            name: "Personal".into(),
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(id(&renamed, "Personal"), space);
+}
