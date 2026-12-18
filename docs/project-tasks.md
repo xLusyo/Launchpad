@@ -87,7 +87,7 @@ erDiagram
 
 Timers persist in the database and stop when their task completes or becomes unavailable through archiving. Activity is recorded in the same transaction as the task changes. Status reclassification updates completion timestamps and recurring tasks consistently with task status edits. Backup restoration copies the new records in dependency order and validates foreign keys in the same transaction. The schema uses the existing integer key, snake_case, and project prefix conventions.
 
-## All-in-One integration
+## Launchpad integrations
 
 [Migration 0007](../migrations/0007_all_in_one_integration.sql) extends the existing SQLite workspace. A project can be a Space, Folder, or List. A project can link to one company, and a task can link to multiple contacts. CRM archives preserve established links. New links require active records.
 

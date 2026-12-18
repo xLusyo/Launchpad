@@ -94,7 +94,7 @@ SQLite runs inside the application process. No database server, password, or `.e
 
 Open a shell with `docker compose exec rust bash`. Run the following commands from `/workspace`.
 
-- `cargo init --name all-in-one --vcs none` creates the initial package. Run it only if `Cargo.toml` is absent.
+- `cargo init --name launchpad --vcs none` creates the initial package. Run it only if `Cargo.toml` is absent.
 - `cargo check` checks compilation during development.
 - `cargo build` builds the debug binary.
 - `cargo run` builds and runs the application.

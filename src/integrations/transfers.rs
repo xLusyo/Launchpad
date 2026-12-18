@@ -114,7 +114,7 @@ fn calendar_line(output: &mut String, line: &str) {
 }
 
 fn calendar_ics(tasks: Vec<CalendarTask>) -> Result<Vec<u8>, String> {
-    let mut output = String::from("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//All in One//Project Calendar//EN\r\nCALSCALE:GREGORIAN\r\n");
+    let mut output = String::from("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Launchpad//Project Calendar//EN\r\nCALSCALE:GREGORIAN\r\n");
     for task in tasks {
         let start = task
             .start_date
@@ -188,7 +188,7 @@ pub async fn export_contacts_csv(
         return Err("There are no active contacts to export.".into());
     }
     let saved =
-        files::pick_and_write(app, "all-in-one-contacts.csv", contacts_csv(&contacts)?).await?;
+        files::pick_and_write(app, "launchpad-contacts.csv", contacts_csv(&contacts)?).await?;
     Ok(saved.then_some(ExportSummary {
         records: contacts.len(),
     }))
@@ -213,7 +213,7 @@ pub async fn export_project_calendar(
         return Err("There are no dated tasks to export for this selection.".into());
     }
     let records = tasks.len();
-    let saved = files::pick_and_write(app, "all-in-one-calendar.ics", calendar_ics(tasks)?).await?;
+    let saved = files::pick_and_write(app, "launchpad-calendar.ics", calendar_ics(tasks)?).await?;
     Ok(saved.then_some(ExportSummary { records }))
 }
 
@@ -232,6 +232,8 @@ mod tests {
         }])
         .unwrap();
         let text = String::from_utf8(data).unwrap();
+        assert!(text.contains("PRODID:-//Launchpad//Project Calendar//EN\r\n"));
+        assert!(text.contains("UID:task-1-1830342645000@local.allinone\r\n"));
         assert!(text.contains("DTSTART;VALUE=DATE:20280229\r\nDTEND;VALUE=DATE:20280302"));
         assert!(text.contains("SUMMARY:Résumé\\; confirm\\, then\\\\send\\n"));
         assert!(text.contains("\r\n "));

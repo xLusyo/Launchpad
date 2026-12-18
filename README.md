@@ -1,0 +1,63 @@
+# Launchpad
+
+Launchpad is a local desktop workspace for managing projects, tasks, contacts, and reminders. It stores your workspace in SQLite on your computer. It runs without an account or a separate database server.
+
+## Features
+
+- Organize projects into spaces, folders, and lists. Manage tasks in list, board, and calendar views, or find them across projects with My Work, search, and saved filters.
+- Set up custom workflows, recurring tasks, dependencies, checklists, templates, and time tracking.
+- Manage companies and contacts in the CRM. Link them to projects and tasks, attach files to tasks, and import or export contacts as CSV.
+- Set task reminders, receive Inbox alerts, and automate routine changes such as tagging tasks. Export dated tasks as an `.ics` calendar.
+- Personalize Home with your display name and time zone. Create and restore local backups from Settings.
+
+## Run from source
+
+Install Node.js 24 with npm, a current stable Rust toolchain, and the native dependencies for your operating system. [Tauri desktop prerequisites](https://v2.tauri.app/start/prerequisites/)
+
+From the repository root, install the frontend dependencies and start the desktop app.
+
+```sh
+npm ci --prefix frontend
+npm --prefix frontend run desktop
+```
+
+The desktop command starts Vite on port `5173` and opens Launchpad with its local database and native dialogs available.
+
+## Build and test
+
+Run these commands from the repository root after installing dependencies. The Rust checks use `rustfmt` and Clippy.
+
+```sh
+npm --prefix frontend test
+npm --prefix frontend run build
+cargo fmt --check
+cargo clippy --locked --all-targets
+cargo test --locked
+```
+
+After building the frontend, build a release executable with the frontend bundled into it. Cargo places the executable in `target/release/`.
+
+```sh
+cargo build --release --locked --features tauri/custom-protocol
+```
+
+## Local data and backups
+
+Launchpad creates its database in the system’s application data directory and applies migrations at startup. For development, set `DATABASE_URL` in the process environment to use a separate SQLite database. The `compose.yaml` file supplies this variable for the repository’s Rust container.
+
+Use **Settings → Database backups** to create and restore snapshots. Snapshots include task attachments. Launchpad creates a recovery snapshot before a compatible restore.
+
+## Project structure
+
+- [`frontend/`](frontend/) contains the Vue and TypeScript interface, built with Vite.
+- [`src/`](src/) contains the Rust and Tauri backend for projects, CRM, notifications, and storage.
+- [`migrations/`](migrations/) contains the SQLx migrations for SQLite.
+- [`docs/project-tasks.md`](docs/project-tasks.md) describes the data model and how features use it.
+
+## Contributing
+
+For a bug report, include your operating system, the steps to reproduce the issue, and what happened compared with what you expected. Keep pull requests focused and list the checks you ran. When changing data storage, include a migration and check backup and restore behavior.
+
+## License
+
+An open-source license is pending.

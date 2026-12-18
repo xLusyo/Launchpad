@@ -19,6 +19,7 @@ import {
   type Preferences,
 } from "./time";
 import PreferencesForm from "./PreferencesForm.vue";
+import StartupSettings from "./StartupSettings.vue";
 import DatabaseBackups from "./DatabaseBackups.vue";
 import ProjectWorkspace from "./projects/ProjectWorkspace.vue";
 import ProjectDashboard from "./projects/advanced/ProjectDashboard.vue";
@@ -107,7 +108,7 @@ onMounted(() => {
   <div class="shell" :data-theme="saved?.theme ?? 'system'">
     <aside class="flex flex-col gap-2">
       <strong class="flex items-center gap-3 mb-10"
-        ><span class="brand">Λ</span> All in One</strong
+        ><span class="brand">Λ</span> Launchpad</strong
       >
       <small>Workspace</small>
       <button
@@ -171,6 +172,7 @@ onMounted(() => {
             :now="now"
             @saved="saved = $event"
           />
+          <StartupSettings />
         </div>
         <DatabaseBackups
           v-if="page === 'settings'"

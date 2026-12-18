@@ -1,5 +1,5 @@
 {
-  "productName": "All in One",
+  "productName": "Launchpad",
   "identifier": "local.lusyo.allinone",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -10,7 +10,7 @@
   "app": {
     "windows": [
       {
-        "title": "All in One",
+        "title": "Launchpad",
         "width": 1120,
         "height": 760,
         "minWidth": 740,

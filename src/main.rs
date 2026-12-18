@@ -3,11 +3,18 @@ mod database;
 mod integrations;
 mod project_management;
 mod settings;
+mod startup;
 
 fn main() {
+    let context = tauri::generate_context!();
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
+        .plugin(
+            tauri_plugin_autostart::Builder::new()
+                .app_name(context.config().identifier.as_str())
+                .build(),
+        )
         .setup(|app| {
             database::initialize(app)?;
             integrations::notifications::start(app.handle().clone());
@@ -16,6 +23,8 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             settings::get_settings,
             settings::save_settings,
+            startup::get_auto_start,
+            startup::set_auto_start,
             database::backups::list_backups,
             database::backups::create_backup,
             database::backups::restore_backup,
@@ -55,6 +64,6 @@ fn main() {
             project_management::saved_views::get_saved_views,
             project_management::saved_views::change_saved_views
         ])
-        .run(tauri::generate_context!())
-        .expect("Unable to run All in One");
+        .run(context)
+        .expect("Unable to run Launchpad");
 }
