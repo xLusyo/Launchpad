@@ -27,6 +27,7 @@ const preview = computed(() => {
 async function save() {
   const settings = {
     ...draft.value,
+    displayName: draft.value.displayName.trim(),
     timezone: automatic.value ? null : zone.value,
   };
   busy.value = true;
@@ -54,6 +55,15 @@ async function save() {
     "
   >
     <fieldset :disabled="busy">
+      <h2>Profile</h2>
+      <label>
+        Display name
+        <input
+          v-model="draft.displayName"
+          type="text"
+          autocomplete="nickname"
+        />
+      </label>
       <h2>Appearance</h2>
       <label
         >Theme<select v-model="draft.theme">

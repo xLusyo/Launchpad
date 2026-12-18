@@ -11,7 +11,13 @@ import {
   Bell,
   Plug,
 } from "lucide-vue-next";
-import { calendar, clock, systemZone, type Preferences } from "./time";
+import {
+  calendar,
+  clock,
+  greeting,
+  systemZone,
+  type Preferences,
+} from "./time";
 import PreferencesForm from "./PreferencesForm.vue";
 import DatabaseBackups from "./DatabaseBackups.vue";
 import ProjectWorkspace from "./projects/ProjectWorkspace.vue";
@@ -198,7 +204,9 @@ onMounted(() => {
         <IntegrationsPage v-if="page === 'integrations'" />
         <section v-if="page === 'home'">
           <small>Personal workspace</small>
-          <h1>Home</h1>
+          <h1 class="wrap-anywhere">
+            {{ greeting(now, zone, saved.displayName) }}
+          </h1>
           <div class="hero">
             <div class="flex items-center gap-2"><Globe2 />{{ zone }}</div>
             <div class="text-6xl tracking-tight my-4 tabular-nums">
@@ -207,7 +215,7 @@ onMounted(() => {
             {{ calendar(now, zone, saved.dateFormat) }}
           </div>
           <button class="mt-4" @click="page = 'settings'">
-            Edit display preferences <ArrowRight />
+            Edit settings <ArrowRight />
           </button>
           <ProjectDashboard
             :now="now"

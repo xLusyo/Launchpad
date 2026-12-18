@@ -10,6 +10,7 @@ use tauri::{AppHandle, Manager, State};
 
 const PREFIX: &str = "backup-";
 const SUFFIX: &str = ".sqlite3";
+const DISPLAY_NAME_MIGRATION: i64 = 8;
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -169,15 +170,20 @@ async fn restore_attached(
     if integrity != "ok" {
         return Err("The selected backup failed SQLite’s integrity check.".into());
     }
-    let mismatched: bool = sqlx::query_scalar(
-        "SELECT EXISTS (
+    let (mismatched, has_display_name): (bool, bool) = sqlx::query_as(
+        "WITH backup_profile AS (
+            SELECT EXISTS (SELECT 1 FROM backup._sqlx_migrations WHERE version = ?1) AS applied
+        )
+        SELECT EXISTS (
             SELECT version, checksum, success FROM main._sqlx_migrations
+            WHERE version <> ?1 OR applied
             EXCEPT SELECT version, checksum, success FROM backup._sqlx_migrations
         ) OR EXISTS (
             SELECT version, checksum, success FROM backup._sqlx_migrations
             EXCEPT SELECT version, checksum, success FROM main._sqlx_migrations
-        )",
+        ), applied FROM backup_profile",
     )
+    .bind(DISPLAY_NAME_MIGRATION)
     .fetch_one(&mut *connection)
     .await
     .map_err(error)?;
@@ -201,6 +207,18 @@ async fn restore_attached(
             .await
             .map_err(error)?;
     }
+    let restore_settings = if has_display_name {
+        "INSERT INTO app_settings SELECT * FROM backup.app_settings"
+    } else {
+        "INSERT INTO app_settings (id, timezone, date_format, time_format, first_day_of_week,
+                                   theme, updated_at, desktop_notifications)
+         SELECT id, timezone, date_format, time_format, first_day_of_week,
+                theme, updated_at, desktop_notifications FROM backup.app_settings"
+    };
+    sqlx::query(restore_settings)
+        .execute(&mut *transaction)
+        .await
+        .map_err(error)?;
     let bad_reference = sqlx::query("PRAGMA main.foreign_key_check")
         .fetch_optional(&mut *transaction)
         .await
@@ -315,7 +333,7 @@ mod tests {
             .await
             .unwrap();
         sqlx::raw_sql(
-            "UPDATE app_settings SET timezone = 'Asia/Manila';
+            "UPDATE app_settings SET timezone = 'Asia/Manila', display_name = 'Sam';
              INSERT INTO project_items (kind, name, position) VALUES ('space', 'Work', 0);
              INSERT INTO project_favorites (item_id) SELECT id FROM project_items;
              INSERT INTO project_saved_views (name, search) VALUES ('Launch work', 'launch');",
@@ -327,7 +345,7 @@ mod tests {
             .await
             .unwrap();
         sqlx::raw_sql(
-            "UPDATE app_settings SET timezone = 'UTC';
+            "UPDATE app_settings SET timezone = 'UTC', display_name = 'Alex';
              UPDATE project_items SET name = 'Renamed';
              DELETE FROM project_favorites;
              DELETE FROM project_saved_views;",
@@ -339,14 +357,18 @@ mod tests {
         let recovery = restore(&pool, &backups, &original.id).await.unwrap();
         assert_eq!(list(&backups).unwrap().backups.len(), 2);
         assert_ne!(recovery.id, original.id);
-        let installed: (String, String, i64, i64) = sqlx::query_as(
-            "SELECT (SELECT timezone FROM app_settings), (SELECT name FROM project_items),
+        let installed: (String, String, String, i64, i64) = sqlx::query_as(
+            "SELECT (SELECT timezone FROM app_settings), (SELECT display_name FROM app_settings),
+              (SELECT name FROM project_items),
               (SELECT COUNT(*) FROM project_favorites), (SELECT COUNT(*) FROM project_saved_views)",
         )
         .fetch_one(&pool)
         .await
         .unwrap();
-        assert_eq!(installed, ("Asia/Manila".into(), "Work".into(), 1, 1));
+        assert_eq!(
+            installed,
+            ("Asia/Manila".into(), "Sam".into(), "Work".into(), 1, 1)
+        );
         let recovery_pool =
             crate::database::connect(&format!("sqlite://{}", backups.join(recovery.id).display()))
                 .await
@@ -357,6 +379,50 @@ mod tests {
             .unwrap();
         assert_eq!(preserved, "Renamed");
         recovery_pool.close().await;
+        pool.close().await;
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[tokio::test]
+    async fn restores_a_backup_created_before_display_names() {
+        let directory = test_directory();
+        let pool = crate::database::connect("sqlite::memory:").await.unwrap();
+        sqlx::query("UPDATE app_settings SET timezone = 'Asia/Manila'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let backup = create(&mut pool.acquire().await.unwrap(), &directory)
+            .await
+            .unwrap();
+        let previous = crate::database::connect(&format!(
+            "sqlite://{}",
+            directory.join(&backup.id).display()
+        ))
+        .await
+        .unwrap();
+        sqlx::query("ALTER TABLE app_settings DROP COLUMN display_name")
+            .execute(&previous)
+            .await
+            .unwrap();
+        sqlx::query("DELETE FROM _sqlx_migrations WHERE version = ?")
+            .bind(DISPLAY_NAME_MIGRATION)
+            .execute(&previous)
+            .await
+            .unwrap();
+        previous.close().await;
+
+        sqlx::query("UPDATE app_settings SET timezone = 'UTC', display_name = 'Sam'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        restore(&pool, &directory, &backup.id).await.unwrap();
+
+        let settings: (String, String) =
+            sqlx::query_as("SELECT timezone, display_name FROM app_settings")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(settings, ("Asia/Manila".into(), String::new()));
         pool.close().await;
         fs::remove_dir_all(directory).unwrap();
     }
