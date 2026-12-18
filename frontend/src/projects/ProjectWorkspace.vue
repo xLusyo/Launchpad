@@ -1,8 +1,11 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, shallowRef } from "vue";
+import { computed, onMounted, ref, shallowRef, watch } from "vue";
 import { invoke } from "@tauri-apps/api/core";
 import {
   Archive,
+  Building2,
+  CalendarCheck,
+  CalendarDays,
   ChevronRight,
   FolderClosed,
   Layers,
@@ -10,9 +13,21 @@ import {
   Move,
   Pencil,
   Plus,
+  Search,
+  Star,
+  Workflow,
+  Zap,
 } from "lucide-vue-next";
 import ProjectTree from "./ProjectTree.vue";
 import MoveItemForm from "./MoveItemForm.vue";
+import TaskWorkspace from "./tasks/TaskWorkspace.vue";
+import TaskCatalog from "./catalog/TaskCatalog.vue";
+import type { WorkBucket } from "./catalog/catalog";
+import ProjectCalendar from "./advanced/ProjectCalendar.vue";
+import StatusWorkflow from "./StatusWorkflow.vue";
+import ProjectCompany from "../integrations/ProjectCompany.vue";
+import AutomationRules from "../integrations/AutomationRules.vue";
+import type { Preferences } from "../time";
 import {
   buildTree,
   dropMove,
@@ -22,18 +37,37 @@ import {
   type Item,
   type Kind,
   type Organization,
+  type ProjectNavigation,
+  type StatusChange,
 } from "./organization";
 import "./projects.css";
 
 type Editor = { action: "create"; kind: Kind } | { action: "rename" | "move" };
 
+const props = defineProps<{
+  preferences: Preferences;
+  zone: string;
+  now: Date;
+  shortcutRequest?: ProjectNavigation;
+}>();
+
 const organization = shallowRef<Organization>();
-const selection = ref<number | "archive" | null>(null);
+const selection = ref<
+  number | "archive" | "everything" | "my-work" | "calendar" | null
+>(null);
 const expanded = ref(new Set<number>());
 const editor = ref<Editor>();
 const name = ref("");
 const busy = ref(false);
 const error = ref("");
+const showWorkflow = ref(false);
+const showCompany = ref(false);
+const showAutomations = ref(false);
+const catalogListId = ref<number | null>(null);
+const calendarListId = ref<number | null>(null);
+const workBucket = ref<WorkBucket>("today");
+const catalogSearchRequest = ref(0);
+let searchSequence = 0;
 let drag: { item: Item; pointerId: number; x: number; y: number } | undefined;
 const dropTarget = ref<{ id: number; zone: DropZone } | null>(null);
 
@@ -43,6 +77,11 @@ const selectedId = computed(() =>
 );
 const selected = computed(() =>
   tree.value.active.find(({ id }) => id === selectedId.value),
+);
+const selectedCompany = computed(() =>
+  organization.value?.companyLinks.find(
+    ({ itemId }) => itemId === selectedId.value,
+  ),
 );
 const breadcrumbs = computed(() =>
   selected.value ? tree.value.lineage(selected.value.id) : [],
@@ -61,12 +100,44 @@ const archived = computed(
     organization.value?.items.filter(({ archivedAt }) => archivedAt !== null) ??
     [],
 );
+const favorites = computed(() =>
+  tree.value.active.filter(({ id }) =>
+    organization.value?.favoriteIds.includes(id),
+  ),
+);
+const isFavorite = computed(
+  () =>
+    selectedId.value !== null &&
+    organization.value?.favoriteIds.includes(selectedId.value),
+);
+const activeLists = computed(() =>
+  tree.value.active
+    .filter(({ kind }) => kind === "list")
+    .map(({ id }) => ({
+      id,
+      name: tree.value
+        .lineage(id)
+        .map(({ name }) => name)
+        .join(" / "),
+    })),
+);
+const sectionTitle = computed(() => {
+  if (selection.value === "everything") return "Everything";
+  if (selection.value === "my-work") return "My Work";
+  if (selection.value === "calendar") return "Calendar";
+  if (selection.value === "archive") return "Archive";
+  return selected.value?.name ?? "Projects";
+});
 const icons = { space: Layers, folder: FolderClosed, list: List };
 
 async function load() {
   error.value = "";
   try {
     organization.value = await invoke<Organization>("get_organization");
+    if (selectedId.value !== null) {
+      for (const item of tree.value.lineage(selectedId.value))
+        expanded.value.add(item.id);
+    }
   } catch (failure) {
     error.value = String(failure);
   }
@@ -77,10 +148,48 @@ onMounted(load);
 function select(id: typeof selection.value) {
   selection.value = id;
   editor.value = undefined;
+  showWorkflow.value = false;
+  showCompany.value = false;
+  showAutomations.value = false;
+  if (id === "calendar") calendarListId.value = null;
+  if (id === "my-work") workBucket.value = "today";
+  if (id === "everything") {
+    catalogListId.value = null;
+    catalogSearchRequest.value = 0;
+  }
   if (typeof id === "number") {
     for (const item of tree.value.lineage(id)) expanded.value.add(item.id);
   }
 }
+
+function openSearch() {
+  select("everything");
+  catalogSearchRequest.value = ++searchSequence;
+}
+
+function filterList(id: number) {
+  select("everything");
+  catalogListId.value = id;
+}
+
+function showListCalendar(id: number) {
+  select("calendar");
+  calendarListId.value = id;
+}
+
+watch(
+  () => props.shortcutRequest,
+  (request) => {
+    if (request?.target === "search") openSearch();
+    else if (request?.target === "item") select(request.itemId);
+    else if (request) {
+      select(request.target);
+      if (request.target === "my-work" && request.bucket)
+        workBucket.value = request.bucket;
+    }
+  },
+  { immediate: true },
+);
 
 function toggle(id: number) {
   if (expanded.value.has(id)) expanded.value.delete(id);
@@ -94,7 +203,7 @@ function openEditor(value: Editor) {
 }
 
 async function apply(change: Change) {
-  if (busy.value) return;
+  if (busy.value) return false;
   const currentSelection = selection.value;
   const previousIds = new Set(tree.value.byId.keys());
   busy.value = true;
@@ -103,7 +212,12 @@ async function apply(change: Change) {
     organization.value = await invoke<Organization>("change_organization", {
       change,
     });
-    if (selection.value !== currentSelection) return;
+    if (
+      selection.value !== currentSelection ||
+      change.action === "favorite" ||
+      change.action === "customize_status"
+    )
+      return true;
     editor.value = undefined;
     if (change.action === "create") {
       const created = organization.value.items.find(
@@ -122,11 +236,22 @@ async function apply(change: Change) {
           expanded.value.add(item.id);
       }
     }
+    return true;
   } catch (failure) {
     error.value = String(failure);
+    return false;
   } finally {
     busy.value = false;
   }
+}
+
+function customizeStatus(update: StatusChange) {
+  if (selected.value?.kind !== "list") return Promise.resolve(false);
+  return apply({
+    action: "customize_status",
+    listId: selected.value.id,
+    update,
+  });
 }
 
 function submitName() {
@@ -198,6 +323,43 @@ function dropItem(event: PointerEvent) {
       >
         Projects
       </button>
+      <div class="project-shortcuts">
+        <button title="Search tasks (Ctrl/⌘+K)" @click="openSearch">
+          <Search /> Search <kbd>Ctrl/⌘ K</kbd>
+        </button>
+        <button
+          :aria-current="selection === 'my-work' ? 'page' : undefined"
+          title="My Work (Ctrl/⌘+Shift+M)"
+          @click="select('my-work')"
+        >
+          <CalendarCheck /> My Work
+        </button>
+        <button
+          :aria-current="selection === 'everything' ? 'page' : undefined"
+          title="Everything (Ctrl/⌘+Shift+E)"
+          @click="select('everything')"
+        >
+          <Layers /> Everything
+        </button>
+        <button
+          :aria-current="selection === 'calendar' ? 'page' : undefined"
+          @click="select('calendar')"
+        >
+          <CalendarDays /> Calendar
+        </button>
+      </div>
+      <div v-if="favorites.length" class="project-favorites">
+        <small>Favorites</small>
+        <button
+          v-for="item in favorites"
+          :key="item.id"
+          :aria-current="selectedId === item.id ? 'page' : undefined"
+          :title="item.name"
+          @click="select(item.id)"
+        >
+          <Star /><span>{{ item.name }}</span>
+        </button>
+      </div>
       <div class="project-tree-heading">
         <small>Spaces</small>
         <button
@@ -263,10 +425,10 @@ function dropItem(event: PointerEvent) {
             }}</span>
             <button v-else @click="select(item.id)">{{ item.name }}</button>
           </template>
-          <template v-if="selection === 'archive'"
-            ><ChevronRight aria-hidden="true" /><span aria-current="page"
-              >Archive</span
-            ></template
+          <template v-if="typeof selection === 'string'"
+            ><ChevronRight aria-hidden="true" /><span aria-current="page">{{
+              sectionTitle
+            }}</span></template
           >
         </nav>
         <small>{{
@@ -274,12 +436,63 @@ function dropItem(event: PointerEvent) {
         }}</small>
         <div class="project-title">
           <h1>
-            {{
-              selected?.name ??
-              (selection === "archive" ? "Archive" : "Projects")
-            }}
+            {{ sectionTitle }}
           </h1>
           <div v-if="selected" class="project-actions">
+            <button
+              class="icon-button"
+              aria-label="Link CRM company"
+              :title="
+                selectedCompany
+                  ? 'CRM company: ' + selectedCompany.name
+                  : 'Link CRM company'
+              "
+              :disabled="busy"
+              @click="showCompany = true"
+            >
+              <Building2 />
+            </button>
+            <button
+              v-if="selected.kind === 'list'"
+              class="icon-button"
+              aria-label="Manage automations"
+              title="Manage automations"
+              :disabled="busy"
+              @click="showAutomations = true"
+            >
+              <Zap />
+            </button>
+            <button
+              class="icon-button project-favorite-button"
+              :aria-label="
+                isFavorite ? 'Remove from favorites' : 'Add to favorites'
+              "
+              :aria-pressed="Boolean(isFavorite)"
+              :title="isFavorite ? 'Remove from favorites' : 'Add to favorites'"
+              :disabled="busy"
+              @click="
+                apply({
+                  action: 'favorite',
+                  id: selected.id,
+                  isFavorite: !isFavorite,
+                })
+              "
+            >
+              <Star />
+            </button>
+            <button
+              v-if="selected.kind === 'list'"
+              class="icon-button"
+              aria-label="Manage List statuses"
+              title="Manage List statuses"
+              :disabled="busy"
+              @click="
+                error = '';
+                showWorkflow = true;
+              "
+            >
+              <Workflow />
+            </button>
             <button
               class="icon-button"
               aria-label="Rename"
@@ -309,6 +522,43 @@ function dropItem(event: PointerEvent) {
             </button>
           </div>
         </div>
+
+        <button
+          v-if="selectedCompany"
+          type="button"
+          class="project-company-badge project-button"
+          @click="showCompany = true"
+        >
+          <Building2 /> {{ selectedCompany.name
+          }}{{ selectedCompany.archived ? " (archived)" : "" }}
+        </button>
+
+        <ProjectCompany
+          v-if="showCompany && selected"
+          :item-id="selected.id"
+          :item-name="selected.name"
+          @close="
+            showCompany = false;
+            load();
+          "
+        />
+        <AutomationRules
+          v-if="showAutomations && selected?.kind === 'list'"
+          :list-id="selected.id"
+          :statuses="statuses"
+          @close="showAutomations = false"
+        />
+        <StatusWorkflow
+          v-if="showWorkflow && selected?.kind === 'list'"
+          :statuses="statuses"
+          :busy="busy"
+          :error="error"
+          :apply="customizeStatus"
+          @close="
+            showWorkflow = false;
+            error = '';
+          "
+        />
 
         <MoveItemForm
           v-if="editor?.action === 'move' && selected"
@@ -393,15 +643,41 @@ function dropItem(event: PointerEvent) {
             </li>
           </ul>
         </template>
-        <template v-else-if="selected?.kind === 'list'">
-          <h2>Workflow</h2>
-          <ol class="status-list" aria-label="List statuses">
-            <li v-for="status in statuses" :key="status.id">
-              <span class="status-dot" :data-category="status.category"></span
-              >{{ status.name }}
-            </li>
-          </ol>
-        </template>
+        <TaskCatalog
+          v-else-if="selection === 'everything' || selection === 'my-work'"
+          :key="selection"
+          :mode="selection"
+          :lists="activeLists"
+          :statuses="organization.statuses"
+          :preferences="preferences"
+          :zone="zone"
+          :now="now"
+          :initial-list-id="catalogListId"
+          :initial-bucket="workBucket"
+          :search-request="
+            selection === 'everything' ? catalogSearchRequest : 0
+          "
+          @open-list="select"
+        />
+        <ProjectCalendar
+          v-else-if="selection === 'calendar'"
+          :preferences="preferences"
+          :zone="zone"
+          :now="now"
+          :lists="activeLists"
+          :statuses="organization.statuses"
+          :initial-list-id="calendarListId"
+        />
+        <TaskWorkspace
+          v-else-if="selected?.kind === 'list'"
+          :key="selected.id"
+          :list-id="selected.id"
+          :statuses="statuses"
+          :preferences="preferences"
+          :zone="zone"
+          @filter="filterList(selected.id)"
+          @calendar="showListCalendar(selected.id)"
+        />
         <template v-else>
           <div class="project-actions project-create">
             <button

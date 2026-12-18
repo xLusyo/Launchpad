@@ -1,6 +1,9 @@
 mod repository;
+pub mod saved_views;
+pub mod tasks;
 #[cfg(test)]
 mod tests;
+mod workflow;
 
 use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
@@ -35,10 +38,22 @@ struct Status {
     position: i64,
 }
 
+#[derive(Serialize, sqlx::FromRow)]
+#[serde(rename_all = "camelCase")]
+struct ProjectCompany {
+    item_id: i64,
+    company_id: i64,
+    name: String,
+    archived: bool,
+}
+
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Organization {
     items: Vec<Item>,
     statuses: Vec<Status>,
+    favorite_ids: Vec<i64>,
+    company_links: Vec<ProjectCompany>,
 }
 
 #[derive(Deserialize)]
@@ -67,6 +82,14 @@ pub enum Change {
     },
     Restore {
         id: i64,
+    },
+    Favorite {
+        id: i64,
+        is_favorite: bool,
+    },
+    CustomizeStatus {
+        list_id: i64,
+        update: workflow::StatusChange,
     },
 }
 

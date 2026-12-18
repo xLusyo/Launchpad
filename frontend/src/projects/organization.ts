@@ -1,4 +1,10 @@
 export type Kind = "space" | "folder" | "list";
+import type { WorkBucket } from "./catalog/catalog";
+
+export type ProjectShortcut = "search" | "everything" | "my-work" | "calendar";
+export type ProjectNavigation =
+  | { target: ProjectShortcut; bucket?: WorkBucket }
+  | { target: "item"; itemId: number };
 
 export interface Item {
   id: number;
@@ -19,7 +25,25 @@ export interface Status {
 export interface Organization {
   items: Item[];
   statuses: Status[];
+  favoriteIds: number[];
+  companyLinks: {
+    itemId: number;
+    companyId: number;
+    name: string;
+    archived: boolean;
+  }[];
 }
+
+export type StatusChange =
+  | { action: "add"; name: string; category: Status["category"] }
+  | {
+      action: "edit";
+      statusId: number;
+      name: string;
+      category: Status["category"];
+    }
+  | { action: "move"; statusId: number; direction: "up" | "down" }
+  | { action: "remove"; statusId: number };
 
 export type Move = {
   action: "move";
@@ -32,6 +56,8 @@ export type Change =
   | Move
   | { action: "create"; kind: Kind; name: string; parentId: number | null }
   | { action: "rename"; id: number; name: string }
+  | { action: "favorite"; id: number; isFavorite: boolean }
+  | { action: "customize_status"; listId: number; update: StatusChange }
   | { action: "archive" | "restore"; id: number };
 
 export const kindLabel: Record<Kind, string> = {

@@ -178,3 +178,48 @@ async fn validates_names_and_parents_when_creating_or_renaming() {
     .unwrap();
     assert_eq!(id(&renamed, "Personal"), space);
 }
+
+#[tokio::test]
+async fn favorites_survive_archive_and_are_idempotent() {
+    let pool = crate::database::connect("sqlite::memory:").await.unwrap();
+    let space = id(&create(&pool, Kind::Space, "Work", None).await, "Work");
+    let list = id(
+        &create(&pool, Kind::List, "Website", Some(space)).await,
+        "Website",
+    );
+    for _ in 0..2 {
+        let saved = change(
+            &pool,
+            Change::Favorite {
+                id: list,
+                is_favorite: true,
+            },
+        )
+        .await
+        .unwrap();
+        assert_eq!(saved.favorite_ids, [list]);
+    }
+    change(&pool, Change::Archive { id: space }).await.unwrap();
+    assert!(change(
+        &pool,
+        Change::Favorite {
+            id: list,
+            is_favorite: false
+        }
+    )
+    .await
+    .is_err());
+    let restored = change(&pool, Change::Restore { id: space }).await.unwrap();
+    assert_eq!(restored.favorite_ids, [list]);
+    assert!(change(
+        &pool,
+        Change::Favorite {
+            id: list,
+            is_favorite: false
+        }
+    )
+    .await
+    .unwrap()
+    .favorite_ids
+    .is_empty());
+}

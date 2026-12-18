@@ -1,0 +1,237 @@
+.catalog-controls,
+.saved-views,
+.catalog-bulk {
+  margin-bottom: 14px;
+}
+
+.catalog-buckets,
+.catalog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.catalog-buckets {
+  margin-bottom: 14px;
+}
+
+.catalog-buckets button,
+.catalog-actions button {
+  padding: 7px 10px;
+  font-size: 13px;
+}
+
+.catalog-buckets [aria-pressed="true"] {
+  background: var(--mint);
+}
+
+.catalog-search {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 0 10px;
+  gap: 8px;
+}
+
+.catalog-search svg {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+
+.catalog-search input {
+  width: 100%;
+  border: 0;
+}
+
+.catalog-filters {
+  border-bottom: 1px solid var(--border);
+  padding-block: 9px;
+}
+
+.catalog-filters summary {
+  padding: 4px 0;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.catalog-filters summary svg {
+  display: inline;
+  margin-right: 5px;
+  vertical-align: middle;
+}
+
+.catalog-filter-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+}
+
+.catalog-filter-fields label {
+  display: grid;
+  justify-content: stretch;
+  border: 0;
+  gap: 4px;
+  font-size: 13px;
+}
+
+.catalog-filter-fields select {
+  width: 100%;
+  min-width: 0;
+}
+
+.catalog-actions select {
+  width: min(160px, 100%);
+  font-size: 13px;
+}
+
+.catalog-inline-form {
+  padding-top: 8px;
+}
+
+.catalog-bulk,
+.catalog-result-heading {
+  background: var(--soft);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 8px;
+}
+
+.catalog-result-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.catalog-results {
+  margin-top: 6px;
+}
+
+.catalog-row {
+  display: grid;
+  grid-template-columns:
+    18px minmax(0, 1fr) minmax(75px, 0.46fr) minmax(44px, 0.25fr)
+    minmax(65px, 0.4fr);
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px 6px;
+  border-bottom: 1px solid var(--border);
+  min-height: 46px;
+  font-size: 13px;
+}
+
+.catalog-task-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.catalog-task-name {
+  width: 100%;
+  text-align: left;
+  padding: 4px 0;
+}
+
+.catalog-list-link,
+.catalog-parent,
+.catalog-row time,
+.catalog-priority {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.catalog-list-link {
+  padding: 2px 4px;
+}
+
+.catalog-status {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 5px;
+  overflow-wrap: anywhere;
+}
+
+.catalog-status .status-dot {
+  flex-shrink: 0;
+}
+
+.catalog-notice {
+  margin-block: 6px;
+}
+
+.workflow-dialog {
+  width: min(520px, 90vw);
+}
+
+.workflow-status {
+  display: flex;
+  align-items: center;
+  padding: 8px;
+  gap: 8px;
+}
+
+.workflow-status .status-dot {
+  flex-shrink: 0;
+}
+
+.workflow-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.workflow-name span {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.workflow-footer {
+  margin-top: 12px;
+}
+
+.database-backups {
+  margin-top: 32px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.database-backups > button {
+  margin-top: 8px;
+}
+
+.backup-directory {
+  color: var(--muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.backup-confirm {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+}
+
+.backup-confirm .project-actions {
+  margin-top: 8px;
+}
+
+@media (max-width: 950px) {
+  .catalog-row {
+    grid-template-columns: 18px minmax(0, 1fr) minmax(70px, 0.45fr);
+  }
+
+  .catalog-row time,
+  .catalog-priority,
+  .catalog-row > span:last-child {
+    grid-column: 2 / -1;
+  }
+}

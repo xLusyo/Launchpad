@@ -1,0 +1,125 @@
+.integration-workspace {
+  display: grid;
+  gap: 12px;
+}
+
+.integration-workspace h1 {
+  margin: 0 0 6px;
+}
+
+.integration-workspace h2 {
+  margin: 0 0 5px;
+}
+
+.integration-heading,
+.integration-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.integration-heading {
+  justify-content: space-between;
+  overflow-wrap: anywhere;
+}
+
+.integration-actions button {
+  font-size: 13px;
+}
+
+.integration-actions input[type="search"] {
+  flex: 1;
+  min-width: 100px;
+}
+
+.integration-check {
+  border: 0;
+  gap: 7px;
+  padding: 0;
+}
+
+.integration-panel,
+.integration-records li {
+  padding: 12px;
+}
+
+.integration-panel {
+  border: 1px solid var(--border);
+  border-radius: 9px;
+}
+
+.integration-panel p,
+.integration-records p,
+.integration-records time {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.integration-panel p {
+  margin: 5px 0 9px;
+}
+
+.integration-records {
+  margin-top: 0;
+}
+
+.integration-records li[data-unread="true"] {
+  background: var(--soft);
+}
+
+.integration-records p {
+  margin: 2px 0;
+}
+
+.crm-tabs [aria-pressed="true"] {
+  background: var(--mint);
+}
+
+.crm-related {
+  padding-top: 6px;
+}
+
+.crm-related button {
+  text-align: left;
+  padding: 5px 7px;
+  overflow-wrap: anywhere;
+}
+
+.inbox-title {
+  display: block;
+}
+
+.integration-dialog select,
+.integration-dialog input {
+  width: min(65%, 250px);
+}
+
+.integration-dialog .integration-records {
+  margin: 8px 0;
+}
+
+.integration-dialog .integration-heading > div:first-child {
+  min-width: 0;
+}
+
+.integration-add {
+  margin-top: 8px;
+}
+
+.project-company-badge {
+  margin-bottom: 14px;
+  font-size: 13px;
+}
+
+.integration-rule-form {
+  padding-top: 8px;
+}
+
+.inbox-badge {
+  margin-left: auto;
+  border-radius: 8px;
+  padding: 1px 5px;
+  background: var(--mint);
+  font-size: 11px;
+}

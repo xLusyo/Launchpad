@@ -1,15 +1,59 @@
+mod crm;
 mod database;
+mod integrations;
 mod project_management;
 mod settings;
 
 fn main() {
     tauri::Builder::default()
-        .setup(database::initialize)
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
+        .setup(|app| {
+            database::initialize(app)?;
+            integrations::notifications::start(app.handle().clone());
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             settings::get_settings,
             settings::save_settings,
+            database::backups::list_backups,
+            database::backups::create_backup,
+            database::backups::restore_backup,
+            crm::directory::get_crm,
+            crm::directory::change_crm,
+            crm::links::get_task_contacts,
+            crm::links::set_task_contact,
+            crm::links::get_company_link,
+            crm::links::set_company_link,
+            integrations::attachments::get_attachments,
+            integrations::attachments::attach_file,
+            integrations::attachments::save_attachment,
+            integrations::attachments::remove_attachment,
+            integrations::notifications::get_task_reminder,
+            integrations::notifications::set_task_reminder,
+            integrations::notifications::get_inbox,
+            integrations::notifications::unread_notifications,
+            integrations::notifications::mark_notifications_read,
+            integrations::notifications::set_desktop_notifications,
+            integrations::automation::get_automation_rules,
+            integrations::automation::change_automation_rules,
+            integrations::transfers::import_contacts_csv,
+            integrations::transfers::export_contacts_csv,
+            integrations::transfers::export_project_calendar,
             project_management::get_organization,
-            project_management::change_organization
+            project_management::change_organization,
+            project_management::tasks::get_tasks,
+            project_management::tasks::change_tasks,
+            project_management::tasks::advanced::get_task_extras,
+            project_management::tasks::advanced::fields::change_custom_fields,
+            project_management::tasks::advanced::time::get_time_overview,
+            project_management::tasks::advanced::time::stop_running_timer,
+            project_management::tasks::advanced::templates::get_task_templates,
+            project_management::tasks::advanced::templates::change_task_templates,
+            project_management::tasks::catalog::get_task_catalog,
+            project_management::tasks::catalog::bulk_change_tasks,
+            project_management::saved_views::get_saved_views,
+            project_management::saved_views::change_saved_views
         ])
         .run(tauri::generate_context!())
         .expect("Unable to run All in One");

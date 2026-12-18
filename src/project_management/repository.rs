@@ -1,4 +1,4 @@
-use super::{Change, Item, Kind, Organization};
+use super::{workflow, Change, Item, Kind, Organization};
 use sqlx::{SqliteConnection, SqlitePool};
 
 pub(super) fn database_error(error: sqlx::Error) -> String {
@@ -15,13 +15,33 @@ pub(super) async fn snapshot(connection: &mut SqliteConnection) -> Result<Organi
     let statuses = sqlx::query_as(
         "SELECT id, list_id, name, category, position FROM project_statuses ORDER BY list_id, position",
     )
+    .fetch_all(&mut *connection)
+    .await
+    .map_err(database_error)?;
+    let favorite_ids = sqlx::query_scalar("SELECT item_id FROM project_favorites ORDER BY item_id")
+        .fetch_all(&mut *connection)
+        .await
+        .map_err(database_error)?;
+    let company_links = sqlx::query_as(
+        "SELECT link.item_id, link.company_id, company.name, company.archived_at IS NOT NULL AS archived
+         FROM crm_project_companies AS link JOIN crm_companies AS company ON company.id = link.company_id
+         ORDER BY link.item_id",
+    )
     .fetch_all(connection)
     .await
     .map_err(database_error)?;
-    Ok(Organization { items, statuses })
+    Ok(Organization {
+        items,
+        statuses,
+        favorite_ids,
+        company_links,
+    })
 }
 
-async fn active_item(connection: &mut SqliteConnection, id: i64) -> Result<Item, String> {
+pub(super) async fn active_item(
+    connection: &mut SqliteConnection,
+    id: i64,
+) -> Result<Item, String> {
     sqlx::query_as(
         "SELECT id, kind, name, parent_id, archived_at FROM active_project_items WHERE id = ?",
     )
@@ -184,6 +204,22 @@ pub(super) async fn change(pool: &SqlitePool, change: Change) -> Result<Organiza
             before_id,
         } => move_item(&mut transaction, id, parent_id, before_id).await?,
         Change::Restore { id } => restore(&mut transaction, id).await?,
+        Change::Favorite { id, is_favorite } => {
+            active_item(&mut transaction, id).await?;
+            let statement = if is_favorite {
+                "INSERT INTO project_favorites (item_id) VALUES (?) ON CONFLICT DO NOTHING"
+            } else {
+                "DELETE FROM project_favorites WHERE item_id = ?"
+            };
+            sqlx::query(statement)
+                .bind(id)
+                .execute(&mut *transaction)
+                .await
+                .map_err(database_error)?;
+        }
+        Change::CustomizeStatus { list_id, update } => {
+            workflow::change(&mut transaction, list_id, update).await?;
+        }
         Change::Rename { id, name } => {
             active_item(&mut transaction, id).await?;
             sqlx::query("UPDATE project_items SET name = ? WHERE id = ?")
@@ -200,6 +236,7 @@ pub(super) async fn change(pool: &SqlitePool, change: Change) -> Result<Organiza
                 .execute(&mut *transaction)
                 .await
                 .map_err(database_error)?;
+            super::tasks::advanced::time::stop_unavailable(&mut transaction).await?;
         }
     }
     let organization = snapshot(&mut transaction).await?;

@@ -241,22 +241,6 @@ main > .project-workspace {
   flex-shrink: 0;
 }
 
-.status-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 14px;
-}
-
-.status-list li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-}
-
 .status-dot {
   width: 8px;
   height: 8px;
@@ -299,4 +283,59 @@ main > .project-workspace {
 
 .tree-grip:active {
   cursor: grabbing;
+}
+
+.project-shortcuts {
+  display: grid;
+  gap: 2px;
+  margin-bottom: 12px;
+}
+
+.project-shortcuts button,
+.project-favorites button {
+  text-align: left;
+  padding: 7px 8px;
+  font-size: 14px;
+}
+
+.project-shortcuts svg,
+.project-favorites svg {
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+}
+
+.project-shortcuts kbd {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.project-favorites {
+  display: grid;
+  gap: 2px;
+  margin-bottom: 12px;
+  max-height: 24vh;
+  overflow: auto;
+}
+
+.project-favorites small {
+  padding: 0 8px 4px;
+}
+
+.project-favorites span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-favorite-button[aria-pressed="true"] svg {
+  fill: currentColor;
+}
+
+@media (max-width: 900px) {
+  .project-shortcuts kbd {
+    display: none;
+  }
 }

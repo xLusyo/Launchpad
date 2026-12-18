@@ -33,3 +33,4 @@ pub fn initialize(app: &mut tauri::App) -> Result<(), Box<dyn Error>> {
     app.manage(pool);
     Ok(())
 }
+pub mod backups;
