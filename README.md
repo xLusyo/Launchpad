@@ -54,6 +54,10 @@ Use **Settings → Database backups** to create and restore snapshots. Snapshots
 - [`migrations/`](migrations/) contains the SQLx migrations for SQLite.
 - [`docs/project-tasks.md`](docs/project-tasks.md) describes the data model and how features use it.
 
+## Roadmap
+- Email within the app by connected email platform (GMail first)
+- Integration with other Project Management tool to pull your task
+
 ## Contributing
 
 For a bug report, include your operating system, the steps to reproduce the issue, and what happened compared with what you expected. Keep pull requests focused and list the checks you ran. When changing data storage, include a migration and check backup and restore behavior.
