@@ -17,10 +17,17 @@ fn main() {
         )
         .setup(|app| {
             database::initialize(app)?;
+            integrations::calendar::worker::start(app.handle().clone());
             integrations::notifications::start(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            integrations::calendar::settings::calendar_settings,
+            integrations::calendar::settings::calendar_events,
+            integrations::calendar::settings::change_calendar,
+            integrations::calendar::worker::connect_calendar,
+            integrations::calendar::worker::disconnect_calendar,
+            integrations::calendar::worker::refresh_calendar,
             settings::get_settings,
             settings::save_settings,
             startup::get_auto_start,

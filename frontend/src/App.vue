@@ -25,6 +25,13 @@ import type {
   ProjectSelection,
   ProjectShortcut,
 } from "./projects/organization";
+function reconnectCalendar() {
+  void invoke("refresh_calendar").catch((failure) =>
+    console.error("Calendar refresh failed.", failure),
+  );
+}
+onMounted(() => window.addEventListener("online", reconnectCalendar));
+onUnmounted(() => window.removeEventListener("online", reconnectCalendar));
 const saved = ref<Preferences>();
 const error = ref("");
 const content = ref<HTMLElement>();

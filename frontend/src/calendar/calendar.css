@@ -1,0 +1,73 @@
+.calendar-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+.calendar-line h2 {
+  margin: 0;
+}
+.calendar-dialog {
+  margin: auto;
+  max-height: 90vh;
+  overflow: auto;
+  width: min(510px, 94vw);
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  padding: 20px;
+  color: var(--ink);
+  background: var(--paper);
+  box-shadow: 0 12px 42px #0002;
+}
+.calendar-dialog::backdrop {
+  background: #111b2c55;
+}
+.calendar-dialog label {
+  gap: 10px;
+}
+.calendar-dialog :is(input:not([type="checkbox"]), select, textarea) {
+  width: 65%;
+  background: var(--soft);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 7px 10px;
+}
+.calendar-dialog :is(p, ul),
+.calendar-review p {
+  font-size: 13px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  margin: 10px 0;
+}
+.calendar-dialog form > .calendar-line,
+.calendar-settings fieldset > button {
+  margin-top: 14px;
+}
+.calendar-settings fieldset label {
+  justify-content: flex-start;
+  gap: 9px;
+}
+.calendar-settings fieldset > label input {
+  margin-left: auto;
+}
+.calendar-settings details,
+.calendar-review {
+  margin: 14px 0;
+}
+.calendar-settings summary,
+.calendar-review summary {
+  cursor: pointer;
+  font-weight: 620;
+}
+.calendar-review {
+  background: var(--soft);
+  padding: 12px 14px;
+  border-left: 3px solid var(--accent);
+  border-radius: 4px;
+}
+.calendar-review article {
+  border-top: 1px solid var(--border);
+  margin-top: 10px;
+  padding: 12px 0;
+}

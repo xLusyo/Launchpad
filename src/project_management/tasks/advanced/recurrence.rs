@@ -143,6 +143,15 @@ pub(crate) async fn after_completion(
     .fetch_one(&mut *connection)
     .await
     .map_err(database_error)?;
+    sqlx::query(
+        "INSERT INTO calendar_task_settings(task_id,sync_mode)
+        SELECT ?,sync_mode FROM calendar_task_settings WHERE task_id=?",
+    )
+    .bind(new_id)
+    .bind(task_id)
+    .execute(&mut *connection)
+    .await
+    .map_err(database_error)?;
     for statement in [
         "INSERT INTO project_task_tags (task_id, tag_id) SELECT ?, tag_id FROM project_task_tags WHERE task_id = ?",
         "INSERT INTO project_checklist_items (task_id, title) SELECT ?, title FROM project_checklist_items WHERE task_id = ? ORDER BY id",

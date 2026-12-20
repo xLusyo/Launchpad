@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, defineAsyncComponent, ref, watch } from "vue";
 import {
   Archive,
   Building2,
@@ -21,7 +21,6 @@ import MoveItemForm from "./MoveItemForm.vue";
 import TaskWorkspace from "./tasks/TaskWorkspace.vue";
 import TaskCatalog from "./catalog/TaskCatalog.vue";
 import type { WorkBucket } from "./catalog/catalog";
-import ProjectCalendar from "./advanced/ProjectCalendar.vue";
 import StatusWorkflow from "./StatusWorkflow.vue";
 import ProjectCompany from "../integrations/ProjectCompany.vue";
 import AutomationRules from "../integrations/AutomationRules.vue";
@@ -39,6 +38,10 @@ import "./projects.css";
 const vFocus = { mounted: (element: HTMLInputElement) => element.focus() };
 
 type Editor = { action: "create"; kind: Kind } | { action: "rename" | "move" };
+
+const ProjectCalendar = defineAsyncComponent(
+  () => import("./advanced/ProjectCalendar.vue"),
+);
 
 const props = defineProps<{
   preferences: Preferences;

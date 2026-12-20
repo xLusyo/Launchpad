@@ -1,15 +1,32 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, shallowRef, watch } from "vue";
+import { ref, shallowRef, watch, computed, onMounted } from "vue";
 import { invoke } from "@tauri-apps/api/core";
-import { ChevronLeft, ChevronRight } from "lucide-vue-next";
-import { calendar, type Preferences } from "../../time";
+import { ChevronLeft, ChevronRight, Plus, RefreshCw } from "lucide-vue-next";
+import FullCalendar from "@fullcalendar/vue3";
+import type { CalendarOptions } from "@fullcalendar/core";
+import dayGridPlugin from "@fullcalendar/daygrid";
+import timeGridPlugin from "@fullcalendar/timegrid";
+import listPlugin from "@fullcalendar/list";
+import luxonPlugin from "@fullcalendar/luxon3";
+import type { Preferences } from "../../time";
 import type { Status } from "../organization";
-import CatalogTaskDetail from "../catalog/CatalogTaskDetail.vue";
-import { workDates, type TaskCatalogData } from "../catalog/catalog";
 import type { Task } from "../tasks/tasks";
-import { calendarDays, calendarEvents, monthOffset } from "./calendar";
+import type { TaskCatalogData } from "../catalog/catalog";
+import CatalogTaskDetail from "../catalog/CatalogTaskDetail.vue";
+import {
+  settings,
+  refresh,
+  writable,
+  observeCalendar,
+  type Entry,
+  type CalendarSettings,
+} from "../../calendar/api";
+import { schedule, type Occurrence } from "../../calendar/schedule";
+import EventEditor from "../../calendar/EventEditor.vue";
+import CalendarReview from "../../calendar/CalendarReview.vue";
 import "./advanced.css";
 import "./calendar.css";
+import "../../calendar/calendar.css";
 
 const props = defineProps<{
   preferences: Preferences;
@@ -19,148 +36,218 @@ const props = defineProps<{
   statuses: Status[];
   initialListId: number | null;
 }>();
-const today = computed(() => workDates(props.now, props.zone).today);
-const month = ref(today.value.slice(0, 7));
-const list = ref<number | null>(props.initialListId);
-const data = shallowRef<TaskCatalogData>();
+const calendar = ref<InstanceType<typeof FullCalendar>>();
+const list = ref(props.initialListId);
 const selected = shallowRef<Task>();
-const error = ref("");
-const loading = ref(false);
-const days = computed(() =>
-  calendarDays(month.value, props.preferences.firstDayOfWeek),
+const editing = shallowRef<{ entry?: Entry; time?: Occurrence }>();
+const data = shallowRef<CalendarSettings>();
+const hidden = ref<number[]>([]);
+const period = ref(""),
+  view = ref("dayGridMonth"),
+  error = ref(""),
+  busy = ref(false);
+const views = [
+  ["timeGridDay", "Day"],
+  ["timeGridWeek", "Week"],
+  ["dayGridMonth", "Month"],
+  ["listMonth", "Agenda"],
+];
+const sources = computed(
+  () => data.value?.sources.filter((s) => s.selected) ?? [],
 );
-const events = computed(() =>
-  calendarEvents(data.value?.tasks ?? [], list.value),
-);
-const weekdays = computed(() =>
-  days.value.slice(0, 7).map(({ iso }) =>
-    new Intl.DateTimeFormat("en-US", {
-      weekday: "short",
-      timeZone: "UTC",
-    }).format(new Date(iso + "T00:00:00Z")),
-  ),
-);
-const monthLabel = computed(() =>
-  new Intl.DateTimeFormat("en-US", {
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(month.value + "-01T00:00:00Z")),
-);
-const statuses = computed(() =>
-  props.statuses.filter(({ listId }) => listId === selected.value?.listId),
-);
-watch(
-  () => props.initialListId,
-  (value) => {
-    list.value = value;
+const api = () => calendar.value?.getApi();
+const options: CalendarOptions = {
+  plugins: [dayGridPlugin, timeGridPlugin, listPlugin, luxonPlugin],
+  initialView: view.value,
+  timeZone: props.zone,
+  firstDay: props.preferences.firstDayOfWeek,
+  headerToolbar: false,
+  height: "auto",
+  nowIndicator: true,
+  dayMaxEvents: 4,
+  eventTimeFormat: {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: props.preferences.timeFormat === "12h",
   },
-);
-
+  eventInteractive: true,
+  slotLabelFormat: {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: props.preferences.timeFormat === "12h",
+  },
+  noEventsContent: "No events or task dates this month.",
+  datesSet(info) {
+    period.value = info.view.title;
+    view.value = info.view.type;
+  },
+  loading(value) {
+    busy.value = value;
+  },
+  eventClick(info) {
+    const { task, entry, time } = info.event.extendedProps;
+    if (task) selected.value = task;
+    else editing.value = { entry, time };
+  },
+  events: async (range: { startStr: string; endStr: string }) => {
+    const [tasks, entries] = await Promise.all([
+      invoke<TaskCatalogData>("get_task_catalog"),
+      invoke<Entry[]>("calendar_events", {
+        start: range.startStr.slice(0, 10),
+        end: range.endStr.slice(0, 10),
+      }),
+    ]);
+    return schedule(
+      entries,
+      tasks.tasks,
+      list.value,
+      new Set(hidden.value),
+      range.startStr.slice(0, 10),
+      range.endStr.slice(0, 10),
+      (message) => (error.value = message),
+    );
+  },
+  eventSourceFailure(failure) {
+    error.value = String(failure);
+  },
+};
 async function load() {
-  loading.value = true;
   error.value = "";
   try {
-    data.value = await invoke<TaskCatalogData>("get_task_catalog");
-  } catch (failure) {
-    error.value = String(failure);
-  } finally {
-    loading.value = false;
+    data.value = await settings();
+    api()?.refetchEvents();
+  } catch (e) {
+    error.value = String(e);
   }
 }
-onMounted(load);
+async function sync() {
+  try {
+    await refresh();
+    await load();
+  } catch (e) {
+    error.value = String(e);
+  }
+}
+watch(
+  () => props.initialListId,
+  (id) => (list.value = id),
+);
+watch([list, hidden], () => api()?.refetchEvents(), { deep: true });
+watch(
+  () => props.zone,
+  (z) => api()?.setOption("timeZone", z),
+);
+onMounted(async () => {
+  try {
+    data.value = await settings();
+  } catch (e) {
+    error.value = String(e);
+  }
+});
+observeCalendar(load);
 </script>
-
 <template>
-  <section aria-label="Project calendar">
+  <section class="unified-calendar" aria-label="Project calendar">
     <div class="calendar-toolbar">
       <div class="advanced-actions">
         <button
           class="icon-button"
-          type="button"
-          aria-label="Previous month"
-          @click="month = monthOffset(month, -1)"
+          aria-label="Previous period"
+          @click="api()?.prev()"
         >
-          <ChevronLeft />
-        </button>
-        <h2 aria-live="polite">{{ monthLabel }}</h2>
-        <button
+          <ChevronLeft /></button
+        ><button
           class="icon-button"
-          type="button"
-          aria-label="Next month"
-          @click="month = monthOffset(month, 1)"
+          aria-label="Next period"
+          @click="api()?.next()"
         >
           <ChevronRight />
         </button>
+        <h2 aria-live="polite">{{ period }}</h2>
+        <button class="project-button" @click="api()?.today()">Today</button>
+      </div>
+      <div class="view-switch">
         <button
-          class="project-button"
-          type="button"
-          @click="month = today.slice(0, 7)"
+          v-for="[key, name] in views"
+          :key="key"
+          :aria-pressed="view === key"
+          @click="api()?.changeView(key)"
         >
-          Today
+          {{ name }}
         </button>
       </div>
-      <select v-model="list" aria-label="Calendar List">
-        <option :value="null">All Lists</option>
-        <option v-for="option in lists" :key="option.id" :value="option.id">
-          {{ option.name }}
-        </option>
-      </select>
     </div>
-    <p v-if="error" class="project-error" role="alert">
-      {{ error }} <button :disabled="loading" @click="load">Retry</button>
-    </p>
-    <p v-if="loading && !data" class="project-empty" role="status">
-      Loading calendar…
-    </p>
-    <div v-else-if="data" class="calendar-scroll">
-      <div class="project-calendar">
-        <div
-          v-for="weekday in weekdays"
-          :key="weekday"
-          class="calendar-weekday"
-        >
-          {{ weekday }}
-        </div>
-        <section
-          v-for="day in days"
-          :key="day.iso"
-          class="calendar-day"
-          :data-in-month="day.inMonth"
-          :aria-label="
-            calendar(new Date(day.iso + 'T00:00:00Z'), 'UTC', 'long')
+    <div class="calendar-toolbar">
+      <div class="advanced-actions">
+        <select v-model="list" aria-label="Calendar List">
+          <option :value="null">All Lists</option>
+          <option v-for="l in lists" :key="l.id" :value="l.id">
+            {{ l.name }}
+          </option>
+        </select>
+        <button
+          v-for="s in sources"
+          :key="s.id"
+          :aria-pressed="!hidden.includes(s.id)"
+          class="calendar-source"
+          @click="
+            hidden = hidden.includes(s.id)
+              ? hidden.filter((id) => id !== s.id)
+              : [...hidden, s.id]
           "
         >
-          <time
-            :datetime="day.iso"
-            :aria-current="day.iso === today ? 'date' : undefined"
-            >{{ day.number }}</time
-          >
-          <ul v-if="events.get(day.iso)?.length">
-            <li
-              v-for="event in events.get(day.iso)"
-              :key="event.task.id + event.kind"
-            >
-              <button
-                type="button"
-                class="calendar-event"
-                :title="event.kind + ': ' + event.task.title"
-                @click="selected = event.task"
-              >
-                <span>{{ event.kind }}</span>
-                {{ event.task.title }}
-              </button>
-            </li>
-          </ul>
-        </section>
+          {{ s.name }}
+        </button>
+      </div>
+      <div v-if="data?.email" class="advanced-actions">
+        <small v-if="data.state === 'connected' && !sources.length"
+          >Select calendars in Integrations</small
+        >
+        <small v-if="data.state !== 'connected'"
+          >Sync paused · Reconnect in Integrations</small
+        >
+        <button
+          class="icon-button"
+          aria-label="Refresh Google Calendar"
+          :disabled="busy"
+          @click="sync"
+        >
+          <RefreshCw />
+        </button>
+        <button
+          v-if="sources.some(writable)"
+          class="primary"
+          @click="editing = {}"
+        >
+          <Plus />New event
+        </button>
       </div>
     </div>
+    <p v-if="error || data?.error" role="alert" class="project-error">
+      {{ error || data?.error }}<button @click="sync">Retry</button>
+    </p>
+    <CalendarReview v-if="data" :data="data" @changed="load" />
+    <div class="calendar-scroll">
+      <FullCalendar ref="calendar" :options="options" />
+    </div>
+    <EventEditor
+      v-if="editing && data"
+      :entry="editing.entry"
+      :time="editing.time"
+      :data="data"
+      :zone="zone"
+      @close="editing = undefined"
+      @saved="
+        editing = undefined;
+        load();
+      "
+    />
     <CatalogTaskDetail
       v-if="selected"
       :key="selected.id"
       :task-id="selected.id"
       :list-id="selected.listId"
-      :statuses="statuses"
+      :statuses="statuses.filter((s) => s.listId === selected?.listId)"
       :preferences="preferences"
       :zone="zone"
       @close="selected = undefined"

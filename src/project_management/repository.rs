@@ -259,6 +259,7 @@ pub(super) async fn change(pool: &SqlitePool, change: Change) -> Result<Organiza
         }
     }
     let organization = snapshot(&mut transaction).await?;
+    crate::integrations::calendar::tasks::reconcile(&mut transaction).await?;
     transaction.commit().await.map_err(database_error)?;
     Ok(organization)
 }

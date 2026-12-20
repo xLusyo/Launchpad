@@ -9,14 +9,23 @@
     "desktop": "cd .. && tauri dev"
   },
   "dependencies": {
+    "@fullcalendar/core": "^6.1.22",
+    "@fullcalendar/daygrid": "^6.1.22",
+    "@fullcalendar/list": "^6.1.22",
+    "@fullcalendar/luxon3": "^6.1.22",
+    "@fullcalendar/timegrid": "^6.1.22",
+    "@fullcalendar/vue3": "^6.1.22",
     "@tauri-apps/api": "^2.13.0",
     "lucide-vue-next": "^1.0.0",
+    "luxon": "^3.7.2",
     "markdown-it": "15.1.0",
+    "rrule": "^2.8.1",
     "vue": "^3.5.47"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
     "@tauri-apps/cli": "^2.13.1",
+    "@types/luxon": "^3.7.6",
     "@vitejs/plugin-vue": "^6.1.1",
     "prettier": "^3.10.3",
     "tailwindcss": "^4.3.5",

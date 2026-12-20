@@ -1,3 +1,10 @@
+DELETE FROM calendar_changes;
+DELETE FROM calendar_task_links;
+DELETE FROM calendar_events;
+DELETE FROM calendar_task_settings;
+DELETE FROM calendar_list_settings;
+DELETE FROM calendar_sources;
+DELETE FROM calendar_account;
 DELETE FROM project_automation_rules;
 DELETE FROM project_notifications;
 DELETE FROM project_task_reminders;

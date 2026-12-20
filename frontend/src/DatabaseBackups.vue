@@ -75,6 +75,10 @@ async function restoreBackup() {
 <template>
   <section class="database-backups" aria-labelledby="backups-title">
     <h2 id="backups-title">Database backups</h2>
+    <p>
+      Backups include saved calendar events, guest addresses and offline edits.
+      Google sign-in credentials stay on this device.
+    </p>
     <p v-if="directory" class="backup-directory">{{ directory }}</p>
     <p v-if="error" role="alert" class="project-error">
       {{ error }}

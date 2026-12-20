@@ -460,6 +460,7 @@ pub(super) async fn change(
         active_change => update_active(&mut transaction, list_id, active_change).await?,
     }
     let tasks = snapshot(&mut transaction, list_id).await?;
+    crate::integrations::calendar::tasks::reconcile(&mut transaction).await?;
     transaction.commit().await.map_err(database_error)?;
     Ok(tasks)
 }

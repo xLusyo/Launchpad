@@ -10,6 +10,7 @@ use tauri::{AppHandle, Manager, State};
 
 const PREFIX: &str = "backup-";
 const SUFFIX: &str = ".sqlite3";
+const CALENDAR_MIGRATION: i64 = 10;
 const DISPLAY_NAME_MIGRATION: i64 = 8;
 const SPACE_APPEARANCE_MIGRATION: i64 = 9;
 
@@ -177,7 +178,7 @@ async fn restore_attached(
         )
         SELECT EXISTS (
             SELECT version, checksum, success FROM main._sqlx_migrations
-            WHERE version NOT IN (?1, ?2) OR version <= latest
+            WHERE version NOT IN (?1, ?2, ?3) OR version <= latest
             EXCEPT SELECT version, checksum, success FROM backup._sqlx_migrations
         ) OR EXISTS (
             SELECT version, checksum, success FROM backup._sqlx_migrations
@@ -186,6 +187,7 @@ async fn restore_attached(
     )
     .bind(DISPLAY_NAME_MIGRATION)
     .bind(SPACE_APPEARANCE_MIGRATION)
+    .bind(CALENDAR_MIGRATION)
     .fetch_one(&mut *connection)
     .await
     .map_err(error)?;
@@ -231,6 +233,18 @@ async fn restore_attached(
         .execute(&mut *transaction)
         .await
         .map_err(error)?;
+    if backup_version >= CALENDAR_MIGRATION {
+        for statement in include_str!("restore_calendar.sql")
+            .split(';')
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            sqlx::query(statement)
+                .execute(&mut *transaction)
+                .await
+                .map_err(error)?;
+        }
+    }
     let bad_reference = sqlx::query("PRAGMA main.foreign_key_check")
         .fetch_optional(&mut *transaction)
         .await
@@ -300,6 +314,7 @@ pub async fn restore_backup(
     pool: State<'_, SqlitePool>,
     id: String,
 ) -> Result<Backup, String> {
+    let _guard = crate::integrations::calendar::SYNC.lock().await;
     restore(&pool, &directory(app)?, &id).await
 }
 
@@ -412,6 +427,49 @@ mod tests {
         restore_legacy_backup(8).await;
     }
 
+    #[tokio::test]
+    async fn restores_a_workspace_created_before_calendars() {
+        restore_legacy_backup(9).await;
+    }
+
+    #[tokio::test]
+    async fn restored_calendar_requires_reconnection_and_guest_review() {
+        let directory = test_directory();
+        let pool = crate::database::connect("sqlite::memory:").await.unwrap();
+        sqlx::raw_sql(r#"
+          INSERT INTO calendar_account VALUES (1,'subject','user@example.org','connected');
+          INSERT INTO calendar_sources(id,google_calendar_id,name,access_role,selected,sync_token)
+          VALUES (1,'first','Work','owner',1,'cursor');
+          INSERT INTO calendar_events(id,source_id,google_event_id,state) VALUES(1,1,'draft','draft');
+          INSERT INTO calendar_changes(operation_key,event_id,action,payload_json,state,review_required)
+          VALUES('first',1,'create','{"attendees":[{"email":"guest@example.org"}]}','sending',1);
+        "#).execute(&pool).await.unwrap();
+        let snapshot = create(&mut pool.acquire().await.unwrap(), &directory)
+            .await
+            .unwrap();
+        sqlx::query("UPDATE calendar_account SET google_sub='other'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        restore(&pool, &directory, &snapshot.id).await.unwrap();
+        let row:(String,String,Option<String>,String,String)=sqlx::query_as(
+          "SELECT a.google_sub,a.state,s.sync_token,c.state,json_extract(c.payload_json,'$.attendees[0].email')
+           FROM calendar_account a,calendar_sources s,calendar_changes c")
+          .fetch_one(&pool).await.unwrap();
+        assert_eq!(
+            row,
+            (
+                "subject".into(),
+                "restoring".into(),
+                None,
+                "review".into(),
+                "guest@example.org".into()
+            )
+        );
+        pool.close().await;
+        fs::remove_dir_all(directory).unwrap();
+    }
+
     async fn restore_legacy_backup(version: i64) {
         let directory = test_directory();
         let pool = crate::database::connect("sqlite::memory:").await.unwrap();
@@ -429,9 +487,29 @@ mod tests {
         .await
         .unwrap();
         sqlx::raw_sql(
-            "ALTER TABLE project_items DROP COLUMN space_icon;
-             ALTER TABLE project_items DROP COLUMN space_color;
-             INSERT INTO project_items (kind, name, position) VALUES ('space', 'Work', 0);
+            "DROP VIEW calendar_schedule;
+            DROP TABLE calendar_changes;
+            DROP TABLE calendar_task_links;
+            DROP TABLE calendar_events;
+            DROP TABLE calendar_list_settings;
+            DROP TABLE calendar_task_settings;
+            DROP TABLE calendar_sources;
+            DROP TABLE calendar_account;",
+        )
+        .execute(&previous)
+        .await
+        .unwrap();
+        if version < SPACE_APPEARANCE_MIGRATION {
+            sqlx::raw_sql(
+                "ALTER TABLE project_items DROP COLUMN space_icon;
+                  ALTER TABLE project_items DROP COLUMN space_color;",
+            )
+            .execute(&previous)
+            .await
+            .unwrap();
+        }
+        sqlx::raw_sql(
+            "INSERT INTO project_items (kind, name, position) VALUES ('space', 'Work', 0);
              UPDATE app_settings SET display_name = 'Alex';",
         )
         .execute(&previous)

@@ -186,6 +186,7 @@ pub(super) async fn bulk(
             }
         }
     }
+    crate::integrations::calendar::tasks::reconcile(&mut transaction).await?;
     transaction.commit().await.map_err(database_error)
 }
 

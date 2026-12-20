@@ -163,3 +163,28 @@ pub async fn change_tasks(
 ) -> Result<TaskList, String> {
     repository::change(&pool, list_id, change).await
 }
+
+pub(crate) async fn move_deadline(
+    c: &mut sqlx::SqliteConnection,
+    task_id: i64,
+    due: &str,
+) -> Result<(), String> {
+    let task: Task = sqlx::query_as("SELECT * FROM active_project_tasks WHERE id=?")
+        .bind(task_id)
+        .fetch_optional(&mut *c)
+        .await
+        .map_err(repository::database_error)?
+        .ok_or("The linked task is archived.")?;
+    if task.due_date.as_deref() == Some(due) {
+        return Ok(());
+    }
+    let details = Details {
+        title: task.title,
+        description: task.description,
+        status_id: task.status_id,
+        priority: task.priority,
+        start_date: task.start_date,
+        due_date: Some(due.into()),
+    };
+    repository::update_active(c, task.list_id, Change::Edit { task_id, details }).await
+}

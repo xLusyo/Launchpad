@@ -10,6 +10,10 @@ Launchpad is a local desktop workspace for managing projects, tasks, contacts, a
 - Set task reminders, receive Inbox alerts, and automate routine changes such as tagging tasks. Export dated tasks as an `.ics` calendar.
 - Personalize Home with your display name and time zone. Create and restore local backups from Settings.
 
+## Google Calendar
+
+The optional [Google Calendar integration](docs/google-calendar.md) adds two-way event sync, offline editing, meeting invitations, deadline sync and linked work sessions. Use **Integrations** to connect one account and select calendars. A Google desktop OAuth client is required for sign-in. The local Calendar works without Google.
+
 ## Run from source
 
 Install Node.js 24 with npm, a current stable Rust toolchain, and the native dependencies for your operating system. [Tauri desktop prerequisites](https://v2.tauri.app/start/prerequisites/)
@@ -45,7 +49,7 @@ cargo build --release --locked --features tauri/custom-protocol
 
 Launchpad creates its database in the system’s application data directory and applies migrations at startup. For development, set `DATABASE_URL` in the process environment to use a separate SQLite database. The `compose.yaml` file supplies this variable for the repository’s Rust container.
 
-Use **Settings → Database backups** to create and restore snapshots. Snapshots include task attachments. Launchpad creates a recovery snapshot before a compatible restore.
+Use **Settings → Database backups** to create and restore snapshots. Snapshots include task attachments and saved calendar data, including guest addresses and pending changes. Google credentials are excluded. Launchpad creates a recovery snapshot before a compatible restore.
 
 ## Project structure
 
