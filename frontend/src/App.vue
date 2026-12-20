@@ -1,35 +1,44 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, shallowRef } from "vue";
+import { ref, computed, watch, onMounted, onUnmounted, shallowRef } from "vue";
 import { invoke } from "@tauri-apps/api/core";
-import { Globe2, ArrowRight } from "lucide-vue-next";
-import {
-  calendar,
-  clock,
-  greeting,
-  systemZone,
-  type Preferences,
-} from "./time";
+
+import { systemZone, type Preferences } from "./time";
 import PreferencesForm from "./PreferencesForm.vue";
 import StartupSettings from "./StartupSettings.vue";
 import DatabaseBackups from "./DatabaseBackups.vue";
-import MainSidebar, { type WorkspacePage } from "./MainSidebar.vue";
+import MainSidebar from "./MainSidebar.vue";
+import WorkspaceHeader from "./WorkspaceHeader.vue";
+import {
+  currentDestination,
+  type Destination,
+  type WorkspacePage,
+} from "./navigation";
+import { useOrganization } from "./projects/useOrganization";
+import type { CrmRequest } from "./integrations/types";
 import ProjectWorkspace from "./projects/ProjectWorkspace.vue";
-import ProjectDashboard from "./projects/advanced/ProjectDashboard.vue";
+import ProjectDashboard from "./dashboard/ProjectDashboard.vue";
 import CrmWorkspace from "./integrations/CrmWorkspace.vue";
 import NotificationInbox from "./integrations/NotificationInbox.vue";
 import IntegrationsPage from "./integrations/IntegrationsPage.vue";
 import type {
   ProjectNavigation,
+  ProjectSelection,
   ProjectShortcut,
 } from "./projects/organization";
 const saved = ref<Preferences>();
 const error = ref("");
+const content = ref<HTMLElement>();
 const page = ref<WorkspacePage>("home");
 const unread = ref(0);
 const now = ref(new Date());
 const detected = ref(systemZone());
 const zone = computed(() => saved.value?.timezone ?? detected.value);
 const shortcutRequest = shallowRef<ProjectNavigation>();
+const projects = useOrganization();
+const { organization, tree, activeLists, error: projectError } = projects;
+const selection = ref<ProjectSelection>(null);
+const active = computed(() => currentDestination(page.value, selection.value));
+const crmRequest = shallowRef<CrmRequest>();
 const revision = ref(0);
 const restoring = ref(false);
 const timer = setInterval(() => {
@@ -45,6 +54,7 @@ async function load() {
   error.value = "";
   try {
     saved.value = await invoke<Preferences>("get_settings");
+    void projects.load();
     void refreshUnread();
   } catch (e) {
     error.value = String(e);
@@ -83,12 +93,35 @@ function openProjects(request: ProjectNavigation) {
   shortcutRequest.value = request;
 }
 
+function openCrm(request?: CrmRequest) {
+  crmRequest.value = request;
+  page.value = "crm";
+}
+
+function go(target: Destination) {
+  if (target === "projects") return openProjects({ target: "overview" });
+  if (
+    target === "my-work" ||
+    target === "everything" ||
+    target === "calendar" ||
+    target === "archive"
+  )
+    return openProjects({ target });
+  if (target === "crm") return openCrm();
+  page.value = target;
+}
+
 async function reloadWorkspace() {
   revision.value++;
+  selection.value = null;
   shortcutRequest.value = undefined;
+  organization.value = undefined;
   await load();
 }
 
+watch([page, shortcutRequest, selection], () => {
+  content.value?.scrollTo(0, 0);
+});
 onMounted(() => {
   void load();
   window.addEventListener("keydown", handleShortcut);
@@ -96,75 +129,101 @@ onMounted(() => {
 </script>
 <template>
   <div class="shell" :data-theme="saved?.theme ?? 'system'">
-    <MainSidebar v-model:page="page" :unread="unread" :restoring="restoring" />
-    <main :class="{ 'projects-main': page === 'projects' && saved }">
-      <div v-if="error" role="alert">
-        {{ error }}<button @click="load">Retry</button>
-      </div>
-      <template v-else-if="saved">
-        <div v-if="page === 'settings'" :inert="restoring">
-          <PreferencesForm
-            :key="revision"
-            :saved="saved"
-            :now="now"
-            @saved="saved = $event"
-          />
-          <StartupSettings />
+    <MainSidebar
+      :active="active"
+      :unread="unread"
+      :restoring="restoring || !saved"
+      :selection="page === 'projects' ? selection : null"
+      :projects="projects"
+      @go="go"
+      @navigate="openProjects"
+    />
+    <div class="workspace">
+      <WorkspaceHeader
+        v-if="saved"
+        :active="active"
+        :preferences="saved"
+        :now="now"
+        :zone="zone"
+        :restoring="restoring"
+        @settings="page = 'settings'"
+      />
+      <main ref="content" :class="'page-' + page">
+        <div
+          v-if="projectError && page !== 'projects'"
+          role="alert"
+          class="project-error"
+        >
+          {{ projectError }}
+          <button @click="projects.load">Refresh projects</button>
         </div>
-        <DatabaseBackups
-          v-if="page === 'settings'"
-          :preferences="saved"
-          :zone="zone"
-          @restored="reloadWorkspace"
-          @restoring="restoring = $event"
-        />
-        <KeepAlive :key="revision">
-          <ProjectWorkspace
-            v-if="page === 'projects'"
+        <div v-if="error" role="alert">
+          {{ error }}<button @click="load">Retry</button>
+        </div>
+        <template v-else-if="saved">
+          <div v-if="page === 'settings'" :inert="restoring">
+            <PreferencesForm
+              :key="revision"
+              :saved="saved"
+              :now="now"
+              @saved="saved = $event"
+            />
+            <StartupSettings />
+          </div>
+          <DatabaseBackups
+            v-if="page === 'settings'"
             :preferences="saved"
             :zone="zone"
-            :now="now"
-            :shortcut-request="shortcutRequest"
+            @restored="reloadWorkspace"
+            @restoring="restoring = $event"
           />
-        </KeepAlive>
-        <CrmWorkspace
-          v-if="page === 'crm'"
-          :preferences="saved"
-          :zone="zone"
-          @project="openProjects({ target: 'item', itemId: $event })"
-          @integrations="page = 'integrations'"
-        />
-        <NotificationInbox
-          v-if="page === 'inbox'"
-          :preferences="saved"
-          :zone="zone"
-          @unread="unread = $event"
-        />
-        <IntegrationsPage v-if="page === 'integrations'" />
-        <section v-if="page === 'home'">
-          <small>Personal workspace</small>
-          <h1 class="wrap-anywhere">
-            {{ greeting(now, zone, saved.displayName) }}
-          </h1>
-          <div class="hero">
-            <div class="flex items-center gap-2"><Globe2 />{{ zone }}</div>
-            <div class="text-6xl tracking-tight my-4 tabular-nums">
-              {{ clock(now, zone, saved.timeFormat) }}
-            </div>
-            {{ calendar(now, zone, saved.dateFormat) }}
-          </div>
-          <button class="mt-4" @click="page = 'settings'">
-            Edit settings <ArrowRight />
-          </button>
+          <KeepAlive :key="revision">
+            <ProjectWorkspace
+              v-if="page === 'projects'"
+              :preferences="saved"
+              :zone="zone"
+              :now="now"
+              :shortcut-request="shortcutRequest"
+              :projects="projects"
+              v-model:selection="selection"
+            />
+          </KeepAlive>
+          <CrmWorkspace
+            v-if="page === 'crm'"
+            :request="crmRequest"
+            :preferences="saved"
+            :zone="zone"
+            @project="openProjects({ target: 'item', itemId: $event })"
+            @integrations="page = 'integrations'"
+          />
+          <NotificationInbox
+            v-if="page === 'inbox'"
+            :preferences="saved"
+            :zone="zone"
+            @unread="unread = $event"
+          />
+          <IntegrationsPage
+            :lists="activeLists"
+            v-if="page === 'integrations'"
+          />
           <ProjectDashboard
+            v-if="page === 'home' && organization"
+            :organization="organization"
+            :tree="tree"
+            :lists="activeLists"
+            :preferences="saved"
             :now="now"
             :zone="zone"
-            @work="openProjects({ target: 'my-work', bucket: $event })"
-            @calendar="openProjects({ target: 'calendar' })"
+            @navigate="openProjects"
+            @crm="openCrm"
+            @changed="revision++"
           />
-        </section>
-      </template>
-      <p v-else>Loading preferences…</p>
-    </main>
+          <p v-else-if="page === 'home' && !projectError" role="status">
+            Loading dashboard…
+          </p>
+        </template>
+        <p v-else>Loading preferences…</p>
+      </main>
+    </div>
   </div>
 </template>

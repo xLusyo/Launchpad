@@ -40,6 +40,13 @@
   color: var(--muted);
 }
 
+.catalog-search:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.catalog-search input:focus {
+  outline: none;
+}
 .catalog-search input {
   width: 100%;
   border: 0;

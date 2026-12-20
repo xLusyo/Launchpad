@@ -1,18 +1,37 @@
 @import "tailwindcss";
+
+@font-face {
+  font-family: "Public Sans";
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/fonts/public-sans.woff2") format("woff2");
+}
+
 .shell {
   color-scheme: light;
-  --paper: light-dark(#fff, #17211f);
-  --soft: light-dark(#f5f7f5, #101916);
-  --ink: light-dark(#19352d, #eef7f1);
-  --muted: light-dark(#62746e, #aec6bb);
-  --border: light-dark(#dde6e0, #374640);
-  --mint: light-dark(#deefe5, #244436);
+  --paper: light-dark(#fff, #1b2025);
+  --soft: light-dark(#f8fafb, #15191d);
+  --ink: light-dark(#18212c, #f4f6f8);
+  --secondary: light-dark(#3c4651, #d2d9e1);
+  --muted: light-dark(#626c78, #adb8c2);
+  --border: light-dark(#e3e7eb, #363e47);
+  --hover: light-dark(#f0f3f6, #2b323a);
+  --mint: light-dark(#dcf4e9, #21463c);
+  --accent: light-dark(#087757, #81ddbb);
+  --shadow: 0 1px 3px rgb(18 32 45 / 5%);
+  --gutter: clamp(16px, 1.8vw, 30px);
+  --header-height: 56px;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  height: 100vh;
+  grid-template-rows: minmax(0, 1fr);
+  height: 100dvh;
   background: var(--paper);
   color: var(--ink);
-  font: 15px system-ui;
+  font:
+    14px/1.4 "Public Sans",
+    system-ui,
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
 [data-theme="dark"] {
   color-scheme: dark;
@@ -22,53 +41,78 @@
     color-scheme: dark;
   }
 }
+.workspace {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.workspace-header {
+  flex: none;
+}
 main {
-  padding: 5vh 5vw;
+  padding: var(--gutter);
   overflow: auto;
+  flex: 1;
 }
 main > * {
-  max-width: 700px;
+  max-width: 1440px;
   margin-inline: auto;
 }
+main.page-settings > * {
+  max-width: 760px;
+}
+main > .integration-workspace {
+  max-width: 1040px;
+}
 small {
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.13em;
+  font-size: 12px;
   color: var(--muted);
-  font-weight: 650;
+  font-weight: 550;
 }
 h1 {
-  font-size: 32px;
-  font-weight: 650;
-  letter-spacing: -0.04em;
-  margin: 6px 0 24px;
+  font-size: 24px;
+  font-weight: 680;
+  letter-spacing: -0.035em;
+  margin: 4px 0 18px;
 }
 h2 {
   font-weight: 650;
-  font-size: 18px;
-  margin: 18px 0 4px;
+  font-size: 16px;
+  margin: 18px 0 6px;
+  letter-spacing: -0.02em;
+}
+strong,
+b {
+  font-weight: 650;
 }
 button {
   display: flex;
   align-items: center;
-  gap: 10px;
-  border-radius: 9px;
-  padding: 10px 13px;
+  gap: 9px;
+  border-radius: 7px;
+  padding: 8px 11px;
   cursor: pointer;
-  font-weight: 550;
+  font-weight: 530;
+  line-height: 1.35;
 }
-button:hover,
-.active,
-.preview {
-  background: var(--mint);
+button:where(:hover:not(:disabled)) {
+  background: var(--hover);
 }
 button:disabled {
   opacity: 0.5;
   cursor: default;
 }
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
 svg {
-  width: 18px;
-  height: 18px;
+  width: 17px;
+  height: 17px;
+}
+.lucide {
+  stroke-width: 1.8;
+  flex-shrink: 0;
 }
 label {
   display: flex;
@@ -81,41 +125,70 @@ select,
 input {
   border: 1px solid var(--border);
   padding: 7px 10px;
-  border-radius: 8px;
+  border-radius: 7px;
   width: 220px;
+  max-width: 100%;
   background: var(--paper);
 }
 input[type="checkbox"] {
-  width: 18px;
-  height: 18px;
-  accent-color: #297558;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
 }
 .preview {
   margin-top: 18px;
-  padding: 16px;
-  border-radius: 10px;
+  padding: 14px;
+  border-radius: 8px;
+  background: var(--mint);
 }
-.primary,
-.hero {
-  background: #215846;
+.primary {
+  background: #087757;
   color: white;
 }
-.primary:hover {
-  background: #32735f;
-}
-.hero {
-  padding: 40px;
-  border-radius: 20px;
-  background:
-    repeating-radial-gradient(
-        circle at 100% 120%,
-        transparent 0 20px,
-        #bdf29b26 21px 22px,
-        transparent 23px 28px
-      )
-      right/48% 100% no-repeat,
-    #215846;
+.primary:hover:not(:disabled) {
+  background: #066448;
 }
 [role="alert"] {
   color: light-dark(#af2929, #ffaaaa);
+}
+.page-settings > div,
+.page-settings > .database-backups {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: var(--gutter);
+}
+.page-settings label {
+  gap: 10px;
+}
+.page-settings label :is(input, select) {
+  max-width: 60%;
+}
+@media (max-width: 600px) {
+  .workspace {
+    grid-column: 2;
+  }
+  .shell {
+    grid-template-columns: 60px minmax(0, 1fr);
+    --gutter: 12px;
+    --header-height: 50px;
+  }
+}
+
+[data-tone="0"] {
+  --tone: light-dark(#078768, #65d9b7);
+}
+[data-tone="1"] {
+  --tone: light-dark(#1876dc, #74b8ff);
+}
+[data-tone="2"] {
+  --tone: light-dark(#a13bc0, #e6a0fb);
+}
+[data-tone="3"] {
+  --tone: light-dark(#cf6905, #ffc276);
+}
+[data-tone="4"] {
+  --tone: light-dark(#5258d1, #a9adff);
+}
+[data-tone="5"] {
+  --tone: light-dark(#d23e6a, #ff99ba);
 }

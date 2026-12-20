@@ -11,24 +11,27 @@ import {
 } from "lucide-vue-next";
 import { groupBy } from "../projects/tasks/tasks";
 import type { Preferences } from "../time";
+import ContactAvatar from "./ContactAvatar.vue";
 import CrmEditor from "./CrmEditor.vue";
 import TaskLinkDetail from "./TaskLinkDetail.vue";
-import type { Company, Contact, CrmChange, CrmData, LinkedTask } from "./types";
+import type { CrmChange, CrmData, CrmRequest, LinkedTask } from "./types";
 import "./integrations.css";
 
-defineProps<{ preferences: Preferences; zone: string }>();
+const props = defineProps<{
+  preferences: Preferences;
+  zone: string;
+  request?: CrmRequest;
+}>();
 const emit = defineEmits<{ project: [id: number]; integrations: [] }>();
-type Editor =
-  | { kind: "company"; company?: Company }
-  | { kind: "contact"; contact?: Contact };
-
 const data = shallowRef<CrmData>();
-const mode = ref<"contacts" | "companies">("contacts");
+const mode = ref<"contacts" | "companies">(
+  props.request?.kind === "company" ? "companies" : "contacts",
+);
 const archived = ref(false);
 const search = ref("");
 const busy = ref(false);
 const error = ref("");
-const editor = shallowRef<Editor>();
+const editor = shallowRef<CrmRequest | undefined>(props.request);
 const task = shallowRef<LinkedTask>();
 const companyNames = computed(
   () => new Map(data.value?.companies.map(({ id, name }) => [id, name])),
@@ -183,16 +186,19 @@ async function update(change: CrmChange) {
         <ul v-else class="project-items integration-records">
           <li v-for="contact in visibleContacts" :key="contact.id">
             <div class="integration-heading">
-              <div>
-                <strong>{{ contact.name }}</strong>
-                <p v-if="contact.companyId !== null">
-                  {{ companyNames.get(contact.companyId) }}
-                </p>
-                <p v-if="contact.email || contact.phone">
-                  {{
-                    [contact.email, contact.phone].filter(Boolean).join(" · ")
-                  }}
-                </p>
+              <div class="crm-identity">
+                <ContactAvatar :contact="contact" />
+                <div>
+                  <strong>{{ contact.name }}</strong>
+                  <p v-if="contact.companyId !== null">
+                    {{ companyNames.get(contact.companyId) }}
+                  </p>
+                  <p v-if="contact.email || contact.phone">
+                    {{
+                      [contact.email, contact.phone].filter(Boolean).join(" · ")
+                    }}
+                  </p>
+                </div>
               </div>
               <div class="integration-actions">
                 <button

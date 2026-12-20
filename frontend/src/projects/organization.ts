@@ -2,7 +2,11 @@ export type Kind = "space" | "folder" | "list";
 import type { WorkBucket } from "./catalog/catalog";
 
 export type ProjectShortcut = "search" | "everything" | "my-work" | "calendar";
+export type ProjectSelection =
+  number | "archive" | "everything" | "my-work" | "calendar" | null;
 export type ProjectNavigation =
+  | { target: "overview" | "archive" | "new-space" }
+  | { target: "new-list"; spaceId: number }
   | { target: ProjectShortcut; bucket?: WorkBucket }
   | { target: "item"; itemId: number };
 

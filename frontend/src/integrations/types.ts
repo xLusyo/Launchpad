@@ -116,3 +116,7 @@ export interface Rule {
   action: RuleAction;
   actionValue: Priority | string;
 }
+
+export type CrmRequest =
+  | { kind: "company"; company?: Company }
+  | { kind: "contact"; contact?: Contact };

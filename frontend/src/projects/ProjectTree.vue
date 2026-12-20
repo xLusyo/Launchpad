@@ -4,9 +4,9 @@ import {
   ChevronRight,
   FolderClosed,
   GripVertical,
-  Layers,
   List,
 } from "lucide-vue-next";
+import SpaceIcon from "./SpaceIcon.vue";
 import { type DropZone, type Item } from "./organization";
 
 const props = defineProps<{
@@ -24,7 +24,7 @@ const emit = defineEmits<{
   dragStart: [Item, PointerEvent];
 }>();
 
-const icons = { space: Layers, folder: FolderClosed, list: List };
+const icons = { folder: FolderClosed, list: List };
 
 function startDrag(item: Item, event: PointerEvent) {
   if (props.busy || !event.isPrimary || event.button !== 0) return;
@@ -61,7 +61,10 @@ function startDrag(item: Item, event: PointerEvent) {
           :title="item.name"
           @click="emit('select', item.id)"
         >
-          <component :is="icons[item.kind]" /><span>{{ item.name }}</span>
+          <SpaceIcon v-if="item.kind === 'space'" :id="item.id" /><component
+            v-else
+            :is="icons[item.kind]"
+          /><span>{{ item.name }}</span>
         </button>
         <span
           class="tree-grip"

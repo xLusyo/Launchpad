@@ -1,26 +1,19 @@
-main.projects-main {
-  padding: 0;
-  overflow: hidden;
-}
-
-main > .project-workspace {
-  display: grid;
-  grid-template-columns: minmax(175px, 225px) minmax(0, 1fr);
-  height: 100%;
-  max-width: none;
-}
-
 .project-sidebar {
   display: flex;
   flex-direction: column;
-  min-height: 0;
-  padding: 20px 10px;
-  border-right: 1px solid var(--border);
+  gap: 4px;
+  color: var(--secondary);
+  font-size: 13px;
 }
 
-.project-overview {
-  font-weight: 700;
-  margin-bottom: 18px;
+.project-sidebar .first-space {
+  width: 100%;
+  color: var(--muted);
+  font-weight: 450;
+}
+
+.project-sidebar .first-space:hover {
+  color: var(--ink);
 }
 
 .project-tree-heading,
@@ -32,8 +25,7 @@ main > .project-workspace {
 }
 
 .project-tree-scroll {
-  flex: 1;
-  overflow: auto;
+  min-width: 0;
 }
 
 .project-tree .project-tree {
@@ -50,10 +42,8 @@ main > .project-workspace {
   border-radius: 8px;
 }
 
-.tree-row:hover,
-.tree-selected,
-.project-sidebar [aria-current="page"] {
-  background: var(--mint);
+.tree-row:hover {
+  background: var(--hover);
 }
 
 .tree-row[data-drop="before"] {
@@ -70,17 +60,18 @@ main > .project-workspace {
 
 .tree-toggle,
 .tree-spacer {
-  width: 24px;
-  flex: 0 0 24px;
-  padding: 4px;
+  color: var(--muted);
+  flex: 0 0 20px;
+  padding: 3px;
 }
 
 .tree-label {
   flex: 1;
-  padding: 8px 4px;
+  padding: 7px 2px;
+  gap: 7px;
   min-width: 0;
   text-align: left;
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .tree-label span,
@@ -102,18 +93,13 @@ main > .project-workspace {
 
 .archive-nav {
   justify-content: flex-start;
-  margin-top: 12px;
+  margin-top: 6px;
 }
 
 .archive-count {
   margin-left: auto;
   color: var(--muted);
   font-size: 12px;
-}
-
-.project-content {
-  overflow: auto;
-  padding: clamp(18px, 3vw, 44px);
 }
 
 .project-title,
@@ -125,6 +111,7 @@ main > .project-workspace {
 }
 
 .project-title {
+  flex-wrap: wrap;
   justify-content: space-between;
   margin-bottom: 18px;
 }
@@ -164,7 +151,7 @@ main > .project-workspace {
 .project-items,
 .project-empty {
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 8px;
 }
 
 .project-form,
@@ -263,15 +250,9 @@ main > .project-workspace {
   padding: 12px;
 }
 
-@media (max-width: 900px) {
-  .shell:has(.projects-main) {
-    --expanded-sidebar-width: 145px;
-    --expanded-sidebar-padding: 8px;
-  }
-}
-
 .tree-grip {
   color: var(--muted);
+  opacity: 0;
   cursor: grab;
   touch-action: none;
   user-select: none;
@@ -282,38 +263,29 @@ main > .project-workspace {
   width: 14px;
 }
 
+.tree-row:hover > .tree-grip,
+.tree-grip:active {
+  opacity: 1;
+}
 .tree-grip:active {
   cursor: grabbing;
 }
 
-.project-shortcuts {
-  display: grid;
-  gap: 2px;
-  margin-bottom: 12px;
-}
-
-.project-shortcuts button,
 .project-favorites button {
   text-align: left;
   padding: 7px 8px;
-  font-size: 14px;
+  font-size: 13px;
 }
 
-.project-shortcuts svg,
 .project-favorites svg {
+  color: light-dark(#be7916, #f5bf63);
   flex: 0 0 16px;
   width: 16px;
   height: 16px;
 }
 
-.project-shortcuts kbd {
-  margin-left: auto;
-  color: var(--muted);
-  font-size: 10px;
-  white-space: nowrap;
-}
-
 .project-favorites {
+  grid-template-columns: minmax(0, 1fr);
   display: grid;
   gap: 2px;
   margin-bottom: 12px;
@@ -335,8 +307,48 @@ main > .project-workspace {
   fill: currentColor;
 }
 
-@media (max-width: 900px) {
-  .project-shortcuts kbd {
-    display: none;
+.tree-label svg {
+  width: 15px;
+  height: 15px;
+}
+.tree-row .tree-label:hover {
+  background: transparent;
+}
+.tree-selected,
+.project-sidebar [aria-current="page"] {
+  color: var(--accent);
+  background: var(--mint);
+}
+.project-tree-heading {
+  padding-right: 4px;
+}
+.project-tree-heading svg {
+  width: 15px;
+  height: 15px;
+}
+.project-button {
+  box-shadow: var(--shadow);
+}
+.project-empty {
+  color: var(--muted);
+  background: var(--soft);
+}
+.project-item {
+  padding: 14px;
+}
+
+@media (max-height: 810px) {
+  .tree-label,
+  .project-favorites button {
+    padding-block: 4px;
+  }
+  .tree-grip {
+    padding-block: 3px;
+  }
+  .project-favorites {
+    margin-bottom: 6px;
+  }
+  .archive-nav {
+    margin-top: 2px;
   }
 }

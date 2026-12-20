@@ -1,35 +1,15 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, shallowRef } from "vue";
+import { ref } from "vue";
 import { invoke } from "@tauri-apps/api/core";
 import { CalendarDays, Download, Upload } from "lucide-vue-next";
-import { buildTree, type Organization } from "../projects/organization";
+import type { Item } from "../projects/organization";
 import "./integrations.css";
 
-const organization = shallowRef<Organization>();
+defineProps<{ lists: Pick<Item, "id" | "name">[] }>();
 const selected = ref<number | null>(null);
 const busy = ref(false);
 const error = ref("");
 const notice = ref("");
-const lists = computed(() => {
-  const tree = buildTree(organization.value?.items ?? []);
-  return tree.active
-    .filter(({ kind }) => kind === "list")
-    .map(({ id }) => ({
-      id,
-      name: tree
-        .lineage(id)
-        .map(({ name }) => name)
-        .join(" / "),
-    }));
-});
-onMounted(async () => {
-  try {
-    organization.value = await invoke<Organization>("get_organization");
-  } catch (failure) {
-    error.value = String(failure);
-  }
-});
-
 async function transfer(kind: "import" | "contacts" | "calendar") {
   busy.value = true;
   error.value = "";

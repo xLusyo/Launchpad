@@ -39,7 +39,6 @@
   padding: 0;
 }
 
-.integration-panel,
 .integration-records li {
   padding: 12px;
 }
@@ -114,4 +113,30 @@
 
 .integration-rule-form {
   padding-top: 8px;
+}
+
+.crm-identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.crm-identity div {
+  min-width: 0;
+}
+.integration-panel {
+  padding: 16px;
+}
+.integration-panel,
+.integration-records {
+  box-shadow: var(--shadow);
+}
+.integration-workspace {
+  grid-template-columns: minmax(0, 1fr);
+}
+.integration-panel label {
+  gap: 8px;
+}
+.integration-panel select {
+  max-width: 65%;
 }

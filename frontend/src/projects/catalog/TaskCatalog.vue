@@ -174,7 +174,7 @@ async function applyBulk(update: BulkChange) {
 <template>
   <section
     class="task-catalog"
-    :aria-label="mode === 'everything' ? 'Everything' : 'My Work'"
+    :aria-label="mode === 'everything' ? 'All tasks' : 'My Work'"
   >
     <div
       v-if="mode === 'my-work'"
