@@ -174,21 +174,40 @@ input[type="checkbox"] {
   }
 }
 
-[data-tone="0"] {
+[data-tone="0"],
+[data-tone="green"] {
   --tone: light-dark(#078768, #65d9b7);
 }
-[data-tone="1"] {
+[data-tone="1"],
+[data-tone="blue"] {
   --tone: light-dark(#1876dc, #74b8ff);
 }
-[data-tone="2"] {
+[data-tone="2"],
+[data-tone="purple"] {
   --tone: light-dark(#a13bc0, #e6a0fb);
 }
-[data-tone="3"] {
+[data-tone="3"],
+[data-tone="orange"] {
   --tone: light-dark(#cf6905, #ffc276);
 }
-[data-tone="4"] {
+[data-tone="4"],
+[data-tone="indigo"] {
   --tone: light-dark(#5258d1, #a9adff);
 }
-[data-tone="5"] {
+[data-tone="5"],
+[data-tone="pink"] {
   --tone: light-dark(#d23e6a, #ff99ba);
+}
+
+[data-tone="red"] {
+  --tone: light-dark(#ca3634, #ff908a);
+}
+[data-tone="cyan"] {
+  --tone: light-dark(#087e99, #63d3ef);
+}
+[data-tone="lime"] {
+  --tone: light-dark(#628215, #c0dc67);
+}
+[data-tone="slate"] {
+  --tone: light-dark(#5d697a, #b3c0ce);
 }

@@ -18,6 +18,7 @@ impl Fixture {
         let space = organization::change(
             &pool,
             OrganizationChange::Create {
+                appearance: Default::default(),
                 kind: Kind::Space,
                 name: "Work".into(),
                 parent_id: None,
@@ -33,6 +34,7 @@ impl Fixture {
             let organization = organization::change(
                 &pool,
                 OrganizationChange::Create {
+                    appearance: Default::default(),
                     kind: Kind::List,
                     name: name.into(),
                     parent_id: Some(space),

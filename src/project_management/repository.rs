@@ -1,4 +1,4 @@
-use super::{workflow, Change, Item, Kind, Organization};
+use super::{workflow, Change, Item, Kind, Organization, SpaceAppearance};
 use sqlx::{SqliteConnection, SqlitePool};
 
 pub(super) fn database_error(error: sqlx::Error) -> String {
@@ -7,7 +7,8 @@ pub(super) fn database_error(error: sqlx::Error) -> String {
 
 pub(super) async fn snapshot(connection: &mut SqliteConnection) -> Result<Organization, String> {
     let items = sqlx::query_as(
-        "SELECT id, kind, name, parent_id, archived_at FROM project_items ORDER BY position, id",
+        "SELECT id, kind, name, parent_id, archived_at, space_icon, space_color
+         FROM project_items ORDER BY position, id",
     )
     .fetch_all(&mut *connection)
     .await
@@ -43,7 +44,8 @@ pub(super) async fn active_item(
     id: i64,
 ) -> Result<Item, String> {
     sqlx::query_as(
-        "SELECT id, kind, name, parent_id, archived_at FROM active_project_items WHERE id = ?",
+        "SELECT id, kind, name, parent_id, archived_at, space_icon, space_color
+         FROM active_project_items WHERE id = ?",
     )
     .bind(id)
     .fetch_optional(connection)
@@ -95,18 +97,23 @@ async fn create(
     kind: Kind,
     name: &str,
     parent_id: Option<i64>,
+    appearance: SpaceAppearance,
 ) -> Result<(), String> {
     let name = validate_name(name)?;
+    appearance.validate(kind)?;
     let parent_kind = validate_parent(connection, kind, parent_id).await?;
     let position = next_position(connection, parent_id).await?;
     let id = sqlx::query_scalar::<_, i64>(
-        "INSERT INTO project_items (kind, name, parent_id, parent_kind, position) VALUES (?, ?, ?, ?, ?) RETURNING id",
+        "INSERT INTO project_items (kind, name, parent_id, parent_kind, position, space_icon, space_color)
+         VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id",
     )
     .bind(kind)
     .bind(name)
     .bind(parent_id)
     .bind(parent_kind)
     .bind(position)
+    .bind(appearance.icon)
+    .bind(appearance.color)
     .fetch_one(&mut *connection)
     .await
     .map_err(database_error)?;
@@ -169,7 +176,8 @@ async fn move_item(
 
 async fn restore(connection: &mut SqliteConnection, id: i64) -> Result<(), String> {
     let item: Item = sqlx::query_as(
-        "SELECT id, kind, name, parent_id, archived_at FROM project_items WHERE id = ? AND archived_at IS NOT NULL",
+        "SELECT id, kind, name, parent_id, archived_at, space_icon, space_color
+         FROM project_items WHERE id = ? AND archived_at IS NOT NULL",
     )
     .bind(id)
     .fetch_optional(&mut *connection)
@@ -197,7 +205,8 @@ pub(super) async fn change(pool: &SqlitePool, change: Change) -> Result<Organiza
             kind,
             name,
             parent_id,
-        } => create(&mut transaction, kind, &name, parent_id).await?,
+            appearance,
+        } => create(&mut transaction, kind, &name, parent_id, appearance).await?,
         Change::Move {
             id,
             parent_id,
@@ -220,14 +229,24 @@ pub(super) async fn change(pool: &SqlitePool, change: Change) -> Result<Organiza
         Change::CustomizeStatus { list_id, update } => {
             workflow::change(&mut transaction, list_id, update).await?;
         }
-        Change::Rename { id, name } => {
-            active_item(&mut transaction, id).await?;
-            sqlx::query("UPDATE project_items SET name = ? WHERE id = ?")
-                .bind(validate_name(&name)?)
-                .bind(id)
-                .execute(&mut *transaction)
-                .await
-                .map_err(database_error)?;
+        Change::Rename {
+            id,
+            name,
+            appearance,
+        } => {
+            let item = active_item(&mut transaction, id).await?;
+            let appearance = appearance.unwrap_or(item.appearance);
+            appearance.validate(item.kind)?;
+            sqlx::query(
+                "UPDATE project_items SET name = ?, space_icon = ?, space_color = ? WHERE id = ?",
+            )
+            .bind(validate_name(&name)?)
+            .bind(appearance.icon)
+            .bind(appearance.color)
+            .bind(id)
+            .execute(&mut *transaction)
+            .await
+            .map_err(database_error)?;
         }
         Change::Archive { id } => {
             active_item(&mut transaction, id).await?;

@@ -1,20 +1,23 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import {
-  Box,
-  Layers,
-  Orbit,
-  Hexagon,
-  Component,
-  Shapes,
-} from "lucide-vue-next";
-defineProps<{ id: number }>();
-const icons = [Box, Layers, Orbit, Hexagon, Component, Shapes];
+  resolveAppearance,
+  spaceIcons,
+  type SpaceAppearance,
+} from "./spaceAppearance";
+
+const props = defineProps<{
+  space: { id: number; appearance?: SpaceAppearance };
+}>();
+const resolved = computed(() =>
+  resolveAppearance(props.space.id, props.space.appearance),
+);
 </script>
 
 <template>
   <component
-    :is="icons[(id - 1) % icons.length]"
-    :data-tone="(id - 1) % icons.length"
+    :is="spaceIcons[resolved.icon]"
+    :data-tone="resolved.color"
     class="space-icon"
     aria-hidden="true"
   />

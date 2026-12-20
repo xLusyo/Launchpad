@@ -1,4 +1,5 @@
 export type Kind = "space" | "folder" | "list";
+import type { SpaceAppearance } from "./spaceAppearance";
 import type { WorkBucket } from "./catalog/catalog";
 
 export type ProjectShortcut = "search" | "everything" | "my-work" | "calendar";
@@ -16,6 +17,7 @@ export interface Item {
   name: string;
   parentId: number | null;
   archivedAt: string | null;
+  appearance?: SpaceAppearance;
 }
 
 export interface Status {
@@ -58,8 +60,14 @@ export type Move = {
 
 export type Change =
   | Move
-  | { action: "create"; kind: Kind; name: string; parentId: number | null }
-  | { action: "rename"; id: number; name: string }
+  | {
+      action: "create";
+      kind: Kind;
+      name: string;
+      parentId: number | null;
+      appearance?: SpaceAppearance;
+    }
+  | { action: "rename"; id: number; name: string; appearance?: SpaceAppearance }
   | { action: "favorite"; id: number; isFavorite: boolean }
   | { action: "customize_status"; listId: number; update: StatusChange }
   | { action: "archive" | "restore"; id: number };

@@ -5,6 +5,7 @@ async fn create(pool: &SqlitePool, kind: Kind, name: &str, parent_id: Option<i64
     change(
         pool,
         Change::Create {
+            appearance: Default::default(),
             kind,
             name: name.into(),
             parent_id,
@@ -114,6 +115,7 @@ async fn restoring_parent_preserves_individually_archived_children() {
     assert!(change(
         &pool,
         Change::Rename {
+            appearance: None,
             id: list,
             name: "Hidden".into()
         }
@@ -123,6 +125,7 @@ async fn restoring_parent_preserves_individually_archived_children() {
     assert!(change(
         &pool,
         Change::Create {
+            appearance: Default::default(),
             kind: Kind::List,
             name: "Hidden".into(),
             parent_id: Some(folder)
@@ -150,6 +153,7 @@ async fn validates_names_and_parents_when_creating_or_renaming() {
     assert!(change(
         &pool,
         Change::Create {
+            appearance: Default::default(),
             kind: Kind::Folder,
             name: "Orphan".into(),
             parent_id: None
@@ -161,6 +165,7 @@ async fn validates_names_and_parents_when_creating_or_renaming() {
     assert!(change(
         &pool,
         Change::Rename {
+            appearance: None,
             id: space,
             name: "   ".into()
         }
@@ -170,6 +175,7 @@ async fn validates_names_and_parents_when_creating_or_renaming() {
     let renamed = change(
         &pool,
         Change::Rename {
+            appearance: None,
             id: space,
             name: "Personal".into(),
         },
@@ -222,4 +228,111 @@ async fn favorites_survive_archive_and_are_idempotent() {
     .unwrap()
     .favorite_ids
     .is_empty());
+}
+
+#[tokio::test]
+async fn space_appearance_survives_renames_and_archive_until_reset() {
+    use super::appearance::{SpaceAppearance, SpaceColor, SpaceIcon};
+
+    let pool = crate::database::connect("sqlite::memory:").await.unwrap();
+    let created = change(
+        &pool,
+        Change::Create {
+            kind: Kind::Space,
+            name: "Studio".into(),
+            parent_id: None,
+            appearance: SpaceAppearance {
+                icon: Some(SpaceIcon::Rocket),
+                color: Some(SpaceColor::Cyan),
+            },
+        },
+    )
+    .await
+    .unwrap();
+    let id = created.items[0].id;
+    assert_eq!(created.items[0].appearance.icon, Some(SpaceIcon::Rocket));
+    assert_eq!(created.items[0].appearance.color, Some(SpaceColor::Cyan));
+
+    change(
+        &pool,
+        Change::Rename {
+            id,
+            name: "Design".into(),
+            appearance: None,
+        },
+    )
+    .await
+    .unwrap();
+    change(&pool, Change::Archive { id }).await.unwrap();
+    let restored = change(&pool, Change::Restore { id }).await.unwrap();
+    assert_eq!(restored.items[0].appearance.icon, Some(SpaceIcon::Rocket));
+    assert_eq!(restored.items[0].appearance.color, Some(SpaceColor::Cyan));
+
+    let edited = change(
+        &pool,
+        Change::Rename {
+            id,
+            name: "Work".into(),
+            appearance: Some(SpaceAppearance {
+                icon: None,
+                color: Some(SpaceColor::Indigo),
+            }),
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(edited.items[0].name, "Work");
+    assert_eq!(edited.items[0].appearance.icon, None);
+    assert_eq!(edited.items[0].appearance.color, Some(SpaceColor::Indigo));
+
+    let reset = change(
+        &pool,
+        Change::Rename {
+            id,
+            name: "Work".into(),
+            appearance: Some(Default::default()),
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(reset.items[0].appearance.icon, None);
+    assert_eq!(reset.items[0].appearance.color, None);
+}
+
+#[tokio::test]
+async fn rejects_invalid_presets_and_appearance_on_non_spaces() {
+    use super::appearance::{SpaceAppearance, SpaceIcon};
+
+    let pool = crate::database::connect("sqlite::memory:").await.unwrap();
+    let space = id(&create(&pool, Kind::Space, "Work", None).await, "Work");
+    let folder = id(
+        &create(&pool, Kind::Folder, "Clients", Some(space)).await,
+        "Clients",
+    );
+    let result = change(
+        &pool,
+        Change::Rename {
+            id: folder,
+            name: "Changed".into(),
+            appearance: Some(SpaceAppearance {
+                icon: Some(SpaceIcon::Box),
+                color: None,
+            }),
+        },
+    )
+    .await;
+    assert!(result.is_err());
+    for sql in [
+        "UPDATE project_items SET space_color = 'green' WHERE kind = 'folder'",
+        "UPDATE project_items SET space_icon = 'invalid' WHERE kind = 'space'",
+        "UPDATE project_items SET space_color = 'invalid' WHERE kind = 'space'",
+    ] {
+        assert!(sqlx::query(sql).execute(&pool).await.is_err());
+    }
+    let name: String = sqlx::query_scalar("SELECT name FROM project_items WHERE id = ?")
+        .bind(folder)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(name, "Clients");
 }

@@ -277,8 +277,10 @@
   font-size: 13px;
 }
 
-.project-favorites svg {
+.project-favorites .lucide-star {
   color: light-dark(#be7916, #f5bf63);
+}
+.project-favorites svg {
   flex: 0 0 16px;
   width: 16px;
   height: 16px;
@@ -351,4 +353,48 @@
   .archive-nav {
     margin-top: 2px;
   }
+}
+
+.project-title h1 .space-icon {
+  display: inline-block;
+  width: 24px;
+  height: 24px;
+  margin-right: 4px;
+  vertical-align: -3px;
+}
+
+.space-editor {
+  container: space-editor / inline-size;
+  max-width: 700px;
+}
+.space-editor fieldset {
+  min-width: 0;
+}
+.space-name {
+  gap: 10px;
+  border: 0;
+  padding-bottom: 0;
+}
+.space-preview {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: var(--soft);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.space-preview svg {
+  width: 23px;
+  height: 23px;
+}
+.space-name input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+}
+.space-editor .project-actions {
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
 }

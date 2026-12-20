@@ -61,7 +61,7 @@ function startDrag(item: Item, event: PointerEvent) {
           :title="item.name"
           @click="emit('select', item.id)"
         >
-          <SpaceIcon v-if="item.kind === 'space'" :id="item.id" /><component
+          <SpaceIcon v-if="item.kind === 'space'" :space="item" /><component
             v-else
             :is="icons[item.kind]"
           /><span>{{ item.name }}</span>

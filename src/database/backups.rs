@@ -11,6 +11,7 @@ use tauri::{AppHandle, Manager, State};
 const PREFIX: &str = "backup-";
 const SUFFIX: &str = ".sqlite3";
 const DISPLAY_NAME_MIGRATION: i64 = 8;
+const SPACE_APPEARANCE_MIGRATION: i64 = 9;
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -170,20 +171,21 @@ async fn restore_attached(
     if integrity != "ok" {
         return Err("The selected backup failed SQLite’s integrity check.".into());
     }
-    let (mismatched, has_display_name): (bool, bool) = sqlx::query_as(
+    let (mismatched, backup_version): (bool, i64) = sqlx::query_as(
         "WITH backup_profile AS (
-            SELECT EXISTS (SELECT 1 FROM backup._sqlx_migrations WHERE version = ?1) AS applied
+            SELECT COALESCE(MAX(version), 0) AS latest FROM backup._sqlx_migrations
         )
         SELECT EXISTS (
             SELECT version, checksum, success FROM main._sqlx_migrations
-            WHERE version <> ?1 OR applied
+            WHERE version NOT IN (?1, ?2) OR version <= latest
             EXCEPT SELECT version, checksum, success FROM backup._sqlx_migrations
         ) OR EXISTS (
             SELECT version, checksum, success FROM backup._sqlx_migrations
             EXCEPT SELECT version, checksum, success FROM main._sqlx_migrations
-        ), applied FROM backup_profile",
+        ), latest FROM backup_profile",
     )
     .bind(DISPLAY_NAME_MIGRATION)
+    .bind(SPACE_APPEARANCE_MIGRATION)
     .fetch_one(&mut *connection)
     .await
     .map_err(error)?;
@@ -207,7 +209,17 @@ async fn restore_attached(
             .await
             .map_err(error)?;
     }
-    let restore_settings = if has_display_name {
+    if backup_version >= SPACE_APPEARANCE_MIGRATION {
+        sqlx::query(
+            "UPDATE project_items SET space_icon = source.space_icon, space_color = source.space_color
+             FROM backup.project_items AS source
+             WHERE project_items.id = source.id AND (source.space_icon IS NOT NULL OR source.space_color IS NOT NULL)",
+        )
+        .execute(&mut *transaction)
+        .await
+        .map_err(error)?;
+    }
+    let restore_settings = if backup_version >= DISPLAY_NAME_MIGRATION {
         "INSERT INTO app_settings SELECT * FROM backup.app_settings"
     } else {
         "INSERT INTO app_settings (id, timezone, date_format, time_format, first_day_of_week,
@@ -334,7 +346,8 @@ mod tests {
             .unwrap();
         sqlx::raw_sql(
             "UPDATE app_settings SET timezone = 'Asia/Manila', display_name = 'Sam';
-             INSERT INTO project_items (kind, name, position) VALUES ('space', 'Work', 0);
+             INSERT INTO project_items (kind, name, position, space_icon, space_color)
+                 VALUES ('space', 'Work', 0, 'rocket', 'indigo');
              INSERT INTO project_favorites (item_id) SELECT id FROM project_items;
              INSERT INTO project_saved_views (name, search) VALUES ('Launch work', 'launch');",
         )
@@ -346,7 +359,7 @@ mod tests {
             .unwrap();
         sqlx::raw_sql(
             "UPDATE app_settings SET timezone = 'UTC', display_name = 'Alex';
-             UPDATE project_items SET name = 'Renamed';
+             UPDATE project_items SET name = 'Renamed', space_icon = NULL, space_color = NULL;
              DELETE FROM project_favorites;
              DELETE FROM project_saved_views;",
         )
@@ -369,6 +382,12 @@ mod tests {
             installed,
             ("Asia/Manila".into(), "Sam".into(), "Work".into(), 1, 1)
         );
+        let restored_appearance: (String, String) =
+            sqlx::query_as("SELECT space_icon, space_color FROM project_items")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(restored_appearance, ("rocket".into(), "indigo".into()));
         let recovery_pool =
             crate::database::connect(&format!("sqlite://{}", backups.join(recovery.id).display()))
                 .await
@@ -385,6 +404,15 @@ mod tests {
 
     #[tokio::test]
     async fn restores_a_backup_created_before_display_names() {
+        restore_legacy_backup(7).await;
+    }
+
+    #[tokio::test]
+    async fn restores_existing_spaces_with_automatic_appearance() {
+        restore_legacy_backup(8).await;
+    }
+
+    async fn restore_legacy_backup(version: i64) {
         let directory = test_directory();
         let pool = crate::database::connect("sqlite::memory:").await.unwrap();
         sqlx::query("UPDATE app_settings SET timezone = 'Asia/Manila'")
@@ -400,12 +428,23 @@ mod tests {
         ))
         .await
         .unwrap();
-        sqlx::query("ALTER TABLE app_settings DROP COLUMN display_name")
-            .execute(&previous)
-            .await
-            .unwrap();
-        sqlx::query("DELETE FROM _sqlx_migrations WHERE version = ?")
-            .bind(DISPLAY_NAME_MIGRATION)
+        sqlx::raw_sql(
+            "ALTER TABLE project_items DROP COLUMN space_icon;
+             ALTER TABLE project_items DROP COLUMN space_color;
+             INSERT INTO project_items (kind, name, position) VALUES ('space', 'Work', 0);
+             UPDATE app_settings SET display_name = 'Alex';",
+        )
+        .execute(&previous)
+        .await
+        .unwrap();
+        if version < DISPLAY_NAME_MIGRATION {
+            sqlx::query("ALTER TABLE app_settings DROP COLUMN display_name")
+                .execute(&previous)
+                .await
+                .unwrap();
+        }
+        sqlx::query("DELETE FROM _sqlx_migrations WHERE version > ?")
+            .bind(version)
             .execute(&previous)
             .await
             .unwrap();
@@ -422,7 +461,19 @@ mod tests {
                 .fetch_one(&pool)
                 .await
                 .unwrap();
-        assert_eq!(settings, ("Asia/Manila".into(), String::new()));
+        let name = if version < DISPLAY_NAME_MIGRATION {
+            ""
+        } else {
+            "Alex"
+        };
+        assert_eq!(settings, ("Asia/Manila".into(), name.into()));
+        let automatic: bool = sqlx::query_scalar(
+            "SELECT space_icon IS NULL AND space_color IS NULL FROM project_items WHERE name = 'Work'",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert!(automatic);
         pool.close().await;
         fs::remove_dir_all(directory).unwrap();
     }

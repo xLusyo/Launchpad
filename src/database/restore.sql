@@ -24,7 +24,8 @@ DELETE FROM project_statuses;
 DELETE FROM project_items;
 DELETE FROM app_settings;
 
-INSERT INTO project_items SELECT * FROM backup.project_items;
+INSERT INTO project_items (id, kind, name, parent_id, parent_kind, position, archived_at)
+    SELECT id, kind, name, parent_id, parent_kind, position, archived_at FROM backup.project_items;
 INSERT INTO project_statuses (id, list_id, name, category, position)
     SELECT id, list_id, name, category, position FROM backup.project_statuses;
 INSERT INTO project_tasks SELECT * FROM backup.project_tasks;

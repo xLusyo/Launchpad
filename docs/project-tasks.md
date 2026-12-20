@@ -54,7 +54,7 @@ My Work and Everything read active tasks with tags in one transaction. The works
 
 Custom statuses use the existing List workflow table. Removing a status requires the List to have another status and no tasks referencing the one being removed. Changing its category updates the completion timestamps of affected tasks in the same transaction.
 
-Settings creates local SQLite snapshots with `VACUUM INTO` in the application’s backups directory. Restore checks SQLite integrity and the migration versions and checksums. It creates a recovery snapshot of the current database, then [copies the backed-up user data](../src/database/restore.sql) into the current schema in a single transaction and checks foreign keys. Backups from a different schema version require the app version that created them. When a new migration adds restorable data, update the restore script and its tests alongside the migration.
+Settings creates local SQLite snapshots with `VACUUM INTO` in the application’s backups directory. Restore checks SQLite integrity and the migration versions and checksums. It creates a recovery snapshot of the current database, then [copies the backed-up user data](../src/database/restore.sql) into the current schema in a single transaction and checks foreign keys. Backups from migrations 0007 and 0008 also restore with defaults for the missing columns. Other incompatible versions require the app version that created them. When a new migration adds restorable data, update the restore script and its tests alongside the migration.
 
 ## Advanced task data
 
@@ -121,3 +121,9 @@ The Inbox retains every generated alert. The desktop option in app settings defa
 List automation evaluates matching rules in creation order inside the originating task transaction. The available actions update priority, add a tag, or create an Inbox message. Actions never change statuses, so they cannot trigger chains of rules. A status referenced by an automation must be removed from that rule before deleting the status.
 
 Integrations imports and exports contact CSVs, and exports dated tasks as all-day events in [iCalendar format](https://www.rfc-editor.org/rfc/rfc5545). CSV import matches existing email addresses, or name and company when email is absent, and validates the whole file before committing. Export escapes spreadsheet formula prefixes. Calendar exports are point-in-time files. File import and export use [native dialogs](https://docs.rs/tauri-plugin-dialog/latest/tauri_plugin_dialog/struct.FileDialogBuilder.html) and a user-selected destination. As an attachment is part of the database, large or numerous files increase database and backup size.
+
+## Space appearance
+
+[Migration 0009](../migrations/0009_space_appearance.sql) adds two nullable `TEXT` columns to `project_items`. `space_icon` and `space_color` store preset names only for spaces. The existing primary key identifies each space, so no new index is needed. Names, icon choices and colors are written together in the organization transaction.
+
+A null value selects the original six-item rotation for that setting, based on the space ID. Existing spaces and older compatible backups keep their original appearance. Color names resolve to light and dark theme variants. When adding presets, update the SQLite checks in a new migration, the Rust enums and the frontend picker together. Keep the automatic rotations unchanged.

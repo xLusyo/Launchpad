@@ -1,6 +1,9 @@
 {
   "productName": "Launchpad",
   "identifier": "local.lusyo.allinone",
+  "bundle": {
+    "icon": ["icons/icon.icns", "icons/icon.png"]
+  },
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:5173",

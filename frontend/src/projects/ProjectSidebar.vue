@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { Archive, Plus, Star } from "lucide-vue-next";
+import SpaceIcon from "./SpaceIcon.vue";
 import ProjectTree from "./ProjectTree.vue";
 import {
   dropMove,
@@ -102,7 +103,9 @@ function dropItem(event: PointerEvent) {
         :title="item.name"
         @click="select(item.id)"
       >
-        <Star /><span>{{ item.name }}</span>
+        <SpaceIcon v-if="item.kind === 'space'" :space="item" /><Star
+          v-else
+        /><span>{{ item.name }}</span>
       </button>
     </div>
     <div class="project-tree-heading">

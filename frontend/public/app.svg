@@ -1,1 +1,35 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512"><rect width="512" height="512" rx="120" fill="#215846"/><path d="M110 345L240 120H300L410 345H330L265 210L190 345Z" fill="#cafa94"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 400 400">
+  <defs>
+    <linearGradient id="base" x1="0" y1="0" x2="0.25" y2="1">
+      <stop offset="0" stop-color="#c6ff9b"/>
+      <stop offset="0.5" stop-color="#75f3ae"/>
+      <stop offset="1" stop-color="#16c79a"/>
+    </linearGradient>
+    <linearGradient id="block" x1="0" y1="0" x2="0.25" y2="1">
+      <stop offset="0" stop-color="#156861"/>
+      <stop offset="1" stop-color="#043136"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="0.25" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#ecfff8"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="0" y1="0" x2="0.25" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.5" stop-color="#8d8d8d"/>
+      <stop offset="1" stop-color="#ffffff"/>
+    </linearGradient>
+    <filter id="under" x="-55%" y="-55%" width="210%" height="230%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="9" stdDeviation="10" flood-color="#091232" flood-opacity=".23"/>
+    </filter>
+  </defs>
+  <path d="M100 0H300C335 0 352 3 367 13C376 19 381 24 387 33C397 48 400 65 400 100V300C400 335 397 352 387 367C381 376 376 381 367 387C352 397 335 400 300 400H100C65 400 48 397 33 387C24 381 19 376 13 367C3 352 0 335 0 300V100C0 65 3 48 13 33C19 24 24 19 33 13C48 3 65 0 100 0Z" fill="url(#base)"/>
+  <g filter="url(#under)">
+    <rect x="72" y="72" width="113" height="113" rx="32" fill="url(#block)" stroke="#fff" stroke-width="2" stroke-opacity=".36" stroke-linejoin="round"/>
+    <rect x="72" y="215" width="113" height="113" rx="32" fill="url(#block)" stroke="#fff" stroke-width="2" stroke-opacity=".36" stroke-linejoin="round"/>
+    <rect x="215" y="215" width="113" height="113" rx="32" fill="url(#block)" stroke="#fff" stroke-width="2" stroke-opacity=".36" stroke-linejoin="round"/>
+  </g>
+  <g filter="url(#under)">
+    <path d="M222 148L268 102H239Q220 102 220 83Q220 64 239 64H317Q336 64 336 83V161Q336 180 317 180Q298 180 298 161V132L252 178Q237 193 222 178Q207 163 222 148Z" fill="url(#accent)" stroke="#fff" stroke-width="2" stroke-opacity=".36" stroke-linejoin="round"/>
+  </g>
+  <path d="M100 0H300C335 0 352 3 367 13C376 19 381 24 387 33C397 48 400 65 400 100V300C400 335 397 352 387 367C381 376 376 381 367 387C352 397 335 400 300 400H100C65 400 48 397 33 387C24 381 19 376 13 367C3 352 0 335 0 300V100C0 65 3 48 13 33C19 24 24 19 33 13C48 3 65 0 100 0Z" transform="translate(2 2) scale(.99)" fill="none" stroke="url(#edge)" stroke-opacity=".41" stroke-width="3"/>
+</svg>

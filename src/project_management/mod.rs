@@ -1,3 +1,4 @@
+mod appearance;
 mod repository;
 pub mod saved_views;
 pub mod tasks;
@@ -5,6 +6,7 @@ pub mod tasks;
 mod tests;
 mod workflow;
 
+use appearance::SpaceAppearance;
 use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
 use tauri::State;
@@ -26,6 +28,8 @@ struct Item {
     name: String,
     parent_id: Option<i64>,
     archived_at: Option<String>,
+    #[sqlx(flatten)]
+    appearance: SpaceAppearance,
 }
 
 #[derive(Serialize, sqlx::FromRow)]
@@ -67,10 +71,13 @@ pub enum Change {
         kind: Kind,
         name: String,
         parent_id: Option<i64>,
+        #[serde(default)]
+        appearance: SpaceAppearance,
     },
     Rename {
         id: i64,
         name: String,
+        appearance: Option<SpaceAppearance>,
     },
     Move {
         id: i64,

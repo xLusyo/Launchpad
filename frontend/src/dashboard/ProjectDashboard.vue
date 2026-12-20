@@ -283,7 +283,7 @@ function created(listId: number) {
             :title="space.name"
             @click="emit('navigate', { target: 'item', itemId: space.id })"
           >
-            <SpaceIcon :id="space.id" />
+            <SpaceIcon :space="space" />
             <strong>{{ space.name }}</strong>
             <small
               >{{ space.lists }} {{ space.lists === 1 ? "list" : "lists"

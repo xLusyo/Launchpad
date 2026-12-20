@@ -14,6 +14,8 @@ import {
   Zap,
 } from "lucide-vue-next";
 import type { ProjectState } from "./useOrganization";
+import SpaceAppearancePicker from "./SpaceAppearancePicker.vue";
+import type { SpaceAppearance } from "./spaceAppearance";
 import SpaceIcon from "./SpaceIcon.vue";
 import MoveItemForm from "./MoveItemForm.vue";
 import TaskWorkspace from "./tasks/TaskWorkspace.vue";
@@ -53,6 +55,7 @@ const selection = defineModel<ProjectSelection>("selection", {
 });
 const editor = ref<Editor>();
 const name = ref("");
+const appearance = ref<SpaceAppearance>({ icon: null, color: null });
 const showWorkflow = ref(false);
 const showCompany = ref(false);
 const showAutomations = ref(false);
@@ -68,6 +71,21 @@ const selectedId = computed(() =>
 const selected = computed(() =>
   tree.value.active.find(({ id }) => id === selectedId.value),
 );
+const editingSpace = computed(() =>
+  editor.value?.action === "create"
+    ? editor.value.kind === "space"
+    : editor.value?.action === "rename" && selected.value?.kind === "space",
+);
+const previewId = computed(() => {
+  if (editor.value?.action === "rename" && selected.value)
+    return selected.value.id;
+  return (
+    (organization.value?.items.reduce(
+      (max, item) => Math.max(max, item.id),
+      0,
+    ) ?? 0) + 1
+  );
+});
 const selectedCompany = computed(() =>
   organization.value?.companyLinks.find(
     ({ itemId }) => itemId === selectedId.value,
@@ -153,7 +171,12 @@ watch(
 
 function openEditor(value: Editor) {
   editor.value = value;
-  name.value = value.action === "rename" ? (selected.value?.name ?? "") : "";
+  const item = value.action === "rename" ? selected.value : undefined;
+  name.value = item?.name ?? "";
+  appearance.value = {
+    icon: item?.appearance?.icon ?? null,
+    color: item?.appearance?.color ?? null,
+  };
   error.value = "";
 }
 
@@ -193,17 +216,21 @@ function customizeStatus(update: StatusChange) {
   });
 }
 
-function submitName() {
+function submitItem() {
+  const details = {
+    name: name.value,
+    appearance: editingSpace.value ? appearance.value : undefined,
+  };
   if (editor.value?.action === "create") {
     const { kind } = editor.value;
     void apply({
       action: "create",
       kind,
-      name: name.value,
+      ...details,
       parentId: kind === "space" ? null : selectedId.value,
     });
   } else if (editor.value?.action === "rename" && selected.value) {
-    void apply({ action: "rename", id: selected.value.id, name: name.value });
+    void apply({ action: "rename", id: selected.value.id, ...details });
   }
 }
 </script>
@@ -233,6 +260,7 @@ function submitName() {
         <small v-if="selected">{{ kindLabel[selected.kind] }}</small>
         <div class="project-title">
           <h1>
+            <SpaceIcon v-if="selected?.kind === 'space'" :space="selected" />
             {{ sectionTitle }}
           </h1>
           <div v-if="selected" class="project-actions">
@@ -292,8 +320,8 @@ function submitName() {
             </button>
             <button
               class="icon-button"
-              aria-label="Rename"
-              title="Rename"
+              :aria-label="selected.kind === 'space' ? 'Edit space' : 'Rename'"
+              :title="selected.kind === 'space' ? 'Edit space' : 'Rename'"
               :disabled="busy"
               @click="openEditor({ action: 'rename' })"
             >
@@ -369,19 +397,37 @@ function submitName() {
         <form
           v-else-if="editor"
           class="project-form"
-          @submit.prevent="submitName"
+          :class="{ 'space-editor': editingSpace }"
+          @submit.prevent="submitItem"
         >
           <fieldset :disabled="busy">
             <legend>
               {{
                 editor.action === "create"
                   ? "New " + kindLabel[editor.kind]
-                  : "Rename " + selected?.name
+                  : editingSpace
+                    ? "Edit space"
+                    : "Rename " + selected?.name
               }}
             </legend>
-            <label
-              >Name <input v-focus v-model="name" required maxlength="120"
-            /></label>
+            <label :class="{ 'space-name': editingSpace }">
+              <span v-if="editingSpace" class="space-preview"
+                ><SpaceIcon :space="{ id: previewId, appearance }"
+              /></span>
+              <span :class="{ 'sr-only': editingSpace }">Name</span>
+              <input
+                v-focus
+                v-model="name"
+                :placeholder="editingSpace ? 'Space name' : undefined"
+                required
+                maxlength="120"
+              />
+            </label>
+            <SpaceAppearancePicker
+              v-if="editingSpace"
+              v-model:icon="appearance.icon"
+              v-model:color="appearance.color"
+            />
             <div class="project-actions">
               <button
                 type="button"
@@ -516,7 +562,7 @@ function submitName() {
               <button class="project-item" @click="select(item.id)">
                 <SpaceIcon
                   v-if="item.kind === 'space'"
-                  :id="item.id"
+                  :space="item"
                 /><component v-else :is="icons[item.kind]" /><span>{{
                   item.name
                 }}</span
