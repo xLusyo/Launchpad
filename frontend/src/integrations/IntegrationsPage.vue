@@ -4,8 +4,10 @@ import { invoke } from "@tauri-apps/api/core";
 import { CalendarDays, Download, Upload } from "lucide-vue-next";
 import type { Item } from "../projects/organization";
 import "./integrations.css";
+import { useBuildInfo } from "../buildInfo";
 import CalendarSettings from "../calendar/CalendarSettings.vue";
 
+const { googleCalendar } = useBuildInfo();
 defineProps<{ lists: Pick<Item, "id" | "name">[] }>();
 const selected = ref<number | null>(null);
 const busy = ref(false);
@@ -46,7 +48,7 @@ async function transfer(kind: "import" | "contacts" | "calendar") {
     <h1 id="integrations-title">Integrations</h1>
     <p v-if="notice" role="status" class="integration-panel">{{ notice }}</p>
     <p v-if="error" role="alert" class="project-error">{{ error }}</p>
-    <CalendarSettings :lists="lists" />
+    <CalendarSettings v-if="googleCalendar" :lists="lists" />
     <section class="integration-panel">
       <h2>CRM contact transfer</h2>
       <p>

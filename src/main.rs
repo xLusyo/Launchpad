@@ -4,6 +4,8 @@ mod integrations;
 mod project_management;
 mod settings;
 mod startup;
+#[cfg(feature = "production")]
+mod updates;
 
 fn main() {
     let context = tauri::generate_context!();
@@ -16,18 +18,33 @@ fn main() {
                 .build(),
         )
         .setup(|app| {
+            startup::validate_profile(app.config().identifier.as_str())?;
+            #[cfg(feature = "production")]
+            updates::initialize(app)?;
             database::initialize(app)?;
+            #[cfg(google_calendar)]
             integrations::calendar::worker::start(app.handle().clone());
             integrations::notifications::start(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            #[cfg(google_calendar)]
             integrations::calendar::settings::calendar_settings,
+            #[cfg(google_calendar)]
             integrations::calendar::settings::calendar_events,
+            #[cfg(google_calendar)]
             integrations::calendar::settings::change_calendar,
+            #[cfg(google_calendar)]
             integrations::calendar::worker::connect_calendar,
+            #[cfg(google_calendar)]
             integrations::calendar::worker::disconnect_calendar,
+            #[cfg(google_calendar)]
             integrations::calendar::worker::refresh_calendar,
+            startup::build_info,
+            #[cfg(feature = "production")]
+            updates::check_for_update,
+            #[cfg(feature = "production")]
+            updates::install_update,
             settings::get_settings,
             settings::save_settings,
             startup::get_auto_start,

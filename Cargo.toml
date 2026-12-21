@@ -3,6 +3,11 @@ name = "launchpad"
 version = "0.1.0"
 edition = "2021"
 
+[features]
+default = ["google-calendar"]
+google-calendar = ["dep:reqwest", "dep:oauth2", "dep:keyring", "dep:webbrowser"]
+production = ["dep:tauri-plugin-updater"]
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
@@ -13,6 +18,7 @@ sqlx = { version = "0.8", default-features = false, features = ["sqlite", "runti
 chrono-tz = "0.10"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 csv = "1"
+tauri-plugin-updater = { version = "2.14.1", optional = true }
 tauri-plugin-autostart = "2"
 tauri-plugin-dialog = "2"
 tauri-plugin-notification = "2"
@@ -20,13 +26,19 @@ tokio = { version = "1", features = ["time", "net", "io-util", "sync", "macros"]
 
 serde_json = "1"
 uuid = { version = "1", features = ["v4"] }
-reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
-oauth2 = { version = "5", default-features = false, features = ["reqwest", "rustls-tls"] }
-keyring = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust"] }
-webbrowser = "1"
+reqwest = { optional = true, version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+oauth2 = { optional = true, version = "5", default-features = false, features = ["reqwest", "rustls-tls"] }
+keyring = { optional = true, version = "3", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust"] }
+webbrowser = { version = "1", optional = true }
 
 [dev-dependencies]
+tauri = { version = "2", features = ["test"] }
+tempfile = "3"
 tokio = { version = "1", features = ["macros", "rt"] }
+
+[[example]]
+name = "verify_update"
+required-features = ["production"]
 
 [profile.dev]
 debug = 0

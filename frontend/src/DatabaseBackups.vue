@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
 import { invoke } from "@tauri-apps/api/core";
+import { useBuildInfo } from "./buildInfo";
 import { DatabaseBackup } from "lucide-vue-next";
 import { calendar, clock, type Preferences } from "./time";
 
@@ -10,8 +11,12 @@ interface Backup {
   bytes: number;
 }
 
+const { googleCalendar } = useBuildInfo();
 const props = defineProps<{ preferences: Preferences; zone: string }>();
-const emit = defineEmits<{ restored: []; restoring: [boolean] }>();
+const emit = defineEmits<{
+  restored: [];
+  maintaining: [boolean];
+}>();
 const backups = ref<Backup[]>([]);
 const directory = ref("");
 const error = ref("");
@@ -47,35 +52,42 @@ async function run(action: () => Promise<void>) {
 }
 onMounted(() => void run(async () => {}));
 
+async function maintain(action: () => Promise<void>) {
+  emit("maintaining", true);
+  try {
+    await run(action);
+  } finally {
+    emit("maintaining", false);
+  }
+}
+
 function createBackup() {
-  void run(async () => {
+  void maintain(async () => {
     await invoke<Backup>("create_backup");
     notice.value = "Backup created.";
   });
 }
 
-async function restoreBackup() {
+function restoreBackup() {
   if (!selected.value) return;
   const id = selected.value.id;
-  emit("restoring", true);
-  try {
-    await run(async () => {
-      await invoke<Backup>("restore_backup", { id });
-      selected.value = undefined;
-      notice.value =
-        "Database restored. A recovery backup of the previous data is available.";
-      emit("restored");
-    });
-  } finally {
-    emit("restoring", false);
-  }
+  void maintain(async () => {
+    await invoke<Backup>("restore_backup", { id });
+    selected.value = undefined;
+    notice.value =
+      "Database restored. A recovery backup of the previous data is available.";
+    emit("restored");
+  });
 }
 </script>
 
 <template>
   <section class="database-backups" aria-labelledby="backups-title">
     <h2 id="backups-title">Database backups</h2>
-    <p>
+    <p v-if="!googleCalendar">
+      Backups include your workspace, attachments and preferences.
+    </p>
+    <p v-else>
       Backups include saved calendar events, guest addresses and offline edits.
       Google sign-in credentials stay on this device.
     </p>

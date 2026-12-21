@@ -1,0 +1,22 @@
+{
+  "identifier": "com.xlusyo.launchpad",
+  "build": {
+    "features": ["production"],
+    "beforeBuildCommand": "env -u TAURI_SIGNING_PRIVATE_KEY -u TAURI_SIGNING_PRIVATE_KEY_PASSWORD npm run build"
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["app", "dmg"],
+    "createUpdaterArtifacts": true,
+    "macOS": {
+      "minimumSystemVersion": "14.5",
+      "signingIdentity": "-"
+    }
+  },
+  "plugins": {
+    "updater": {
+      "endpoints": ["https://github.com/xLusyo/Launchpad/releases/latest/download/latest.json"],
+      "requireSignedVersion": true
+    }
+  }
+}

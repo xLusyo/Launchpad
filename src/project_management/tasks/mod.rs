@@ -164,6 +164,7 @@ pub async fn change_tasks(
     repository::change(&pool, list_id, change).await
 }
 
+#[cfg(google_calendar)]
 pub(crate) async fn move_deadline(
     c: &mut sqlx::SqliteConnection,
     task_id: i64,

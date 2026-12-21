@@ -21,6 +21,7 @@ import {
   type Entry,
   type CalendarSettings,
 } from "../../calendar/api";
+import { useBuildInfo } from "../../buildInfo";
 import { schedule, type Occurrence } from "../../calendar/schedule";
 import EventEditor from "../../calendar/EventEditor.vue";
 import CalendarReview from "../../calendar/CalendarReview.vue";
@@ -28,6 +29,7 @@ import "./advanced.css";
 import "./calendar.css";
 import "../../calendar/calendar.css";
 
+const { googleCalendar } = useBuildInfo();
 const props = defineProps<{
   preferences: Preferences;
   zone: string;
@@ -92,10 +94,12 @@ const options: CalendarOptions = {
   events: async (range: { startStr: string; endStr: string }) => {
     const [tasks, entries] = await Promise.all([
       invoke<TaskCatalogData>("get_task_catalog"),
-      invoke<Entry[]>("calendar_events", {
-        start: range.startStr.slice(0, 10),
-        end: range.endStr.slice(0, 10),
-      }),
+      !googleCalendar
+        ? []
+        : invoke<Entry[]>("calendar_events", {
+            start: range.startStr.slice(0, 10),
+            end: range.endStr.slice(0, 10),
+          }),
     ]);
     return schedule(
       entries,
@@ -114,7 +118,7 @@ const options: CalendarOptions = {
 async function load() {
   error.value = "";
   try {
-    data.value = await settings();
+    if (googleCalendar) data.value = await settings();
     api()?.refetchEvents();
   } catch (e) {
     error.value = String(e);
@@ -137,14 +141,16 @@ watch(
   () => props.zone,
   (z) => api()?.setOption("timeZone", z),
 );
-onMounted(async () => {
-  try {
-    data.value = await settings();
-  } catch (e) {
-    error.value = String(e);
-  }
-});
-observeCalendar(load);
+if (googleCalendar) {
+  onMounted(async () => {
+    try {
+      data.value = await settings();
+    } catch (e) {
+      error.value = String(e);
+    }
+  });
+  observeCalendar(load);
+}
 </script>
 <template>
   <section class="unified-calendar" aria-label="Project calendar">
@@ -224,7 +230,8 @@ observeCalendar(load);
       </div>
     </div>
     <p v-if="error || data?.error" role="alert" class="project-error">
-      {{ error || data?.error }}<button @click="sync">Retry</button>
+      {{ error || data?.error
+      }}<button @click="googleCalendar ? sync() : load()">Retry</button>
     </p>
     <CalendarReview v-if="data" :data="data" @changed="load" />
     <div class="calendar-scroll">

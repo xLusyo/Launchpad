@@ -186,6 +186,7 @@ pub(super) async fn bulk(
             }
         }
     }
+    #[cfg(google_calendar)]
     crate::integrations::calendar::tasks::reconcile(&mut transaction).await?;
     transaction.commit().await.map_err(database_error)
 }

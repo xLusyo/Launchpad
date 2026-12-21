@@ -1,5 +1,6 @@
 pub mod attachments;
 pub mod automation;
+#[cfg(google_calendar)]
 pub mod calendar;
 pub mod files;
 pub mod notifications;

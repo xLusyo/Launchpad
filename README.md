@@ -10,9 +10,19 @@ Launchpad is a local desktop workspace for managing projects, tasks, contacts, a
 - Set task reminders, receive Inbox alerts, and automate routine changes such as tagging tasks. Export dated tasks as an `.ics` calendar.
 - Personalize Home with your display name and time zone. Create and restore local backups from Settings.
 
+## macOS releases
+
+Download the DMG from [GitHub Releases](https://github.com/xLusyo/Launchpad/releases) when a release is available. Copy Launchpad to Applications before opening it. This free build uses ad hoc signing, so macOS may require approval. It supports Intel and Apple silicon Macs running macOS 14.5 or later.
+
+Launchpad checks for updates at startup and from **Settings → Software updates**. Use **Review update** to see the release notes, save your work and choose **Update and Restart**. **Later** keeps the current version running. You can check again in Settings.
+
+The public build starts with an empty workspace. Its data and backups stay separate from development and persist across updates. [Prepare a signed release and review the GitHub draft](docs/releases.md).
+
 ## Google Calendar
 
-The optional [Google Calendar integration](docs/google-calendar.md) adds two-way event sync, offline editing, meeting invitations, deadline sync and linked work sessions. Use **Integrations** to connect one account and select calendars. A Google desktop OAuth client is required for sign-in. The local Calendar works without Google.
+Google sign-in and sync are disabled in the public build. Local task dates and iCalendar export still work.
+
+In development, the optional [Google Calendar integration](docs/google-calendar.md) adds two-way event sync, offline editing, meeting invitations, deadline sync and linked work sessions. Use **Integrations** to connect one account and select calendars. A Google desktop OAuth client is required for sign-in. The local Calendar works without Google.
 
 ## Run from source
 
@@ -39,7 +49,7 @@ cargo clippy --locked --all-targets
 cargo test --locked
 ```
 
-After building the frontend, build a release executable with the frontend bundled into it. Cargo places the executable in `target/release/`.
+For an optimized development executable, build the frontend first and run the following command. The binary in `target/release/` uses development storage. Use the [release command](docs/releases.md) for distribution.
 
 ```sh
 cargo build --release --locked --features tauri/custom-protocol

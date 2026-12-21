@@ -304,6 +304,7 @@ pub fn list_backups(app: AppHandle) -> Result<BackupList, String> {
 
 #[tauri::command]
 pub async fn create_backup(app: AppHandle, pool: State<'_, SqlitePool>) -> Result<Backup, String> {
+    let _operation = super::begin_maintenance()?;
     let mut connection = pool.acquire().await.map_err(error)?;
     create(&mut connection, &directory(app)?).await
 }
@@ -314,6 +315,8 @@ pub async fn restore_backup(
     pool: State<'_, SqlitePool>,
     id: String,
 ) -> Result<Backup, String> {
+    let _operation = super::begin_maintenance()?;
+    #[cfg(google_calendar)]
     let _guard = crate::integrations::calendar::SYNC.lock().await;
     restore(&pool, &directory(app)?, &id).await
 }

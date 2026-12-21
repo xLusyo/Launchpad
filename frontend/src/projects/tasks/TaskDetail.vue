@@ -15,6 +15,7 @@ import TaskAdvanced from "../advanced/TaskAdvanced.vue";
 import TaskChecklist from "./TaskChecklist.vue";
 import TaskAttachments from "../../integrations/TaskAttachments.vue";
 import TaskContacts from "../../integrations/TaskContacts.vue";
+import { useBuildInfo } from "../../buildInfo";
 import TaskCalendar from "../../calendar/TaskCalendar.vue";
 import TaskReminder from "../../integrations/TaskReminder.vue";
 import {
@@ -26,6 +27,7 @@ import {
   type TaskTag,
 } from "./tasks";
 
+const { googleCalendar } = useBuildInfo();
 const props = defineProps<{
   task: Task;
   parentTitle?: string;
@@ -304,7 +306,7 @@ function timestamp(value: string) {
 
       <TaskContacts :task-id="task.id" @changed="integrationRevision++" />
       <TaskAttachments :task-id="task.id" @changed="integrationRevision++" />
-      <TaskCalendar :task="task" :zone="zone" />
+      <TaskCalendar v-if="googleCalendar" :task="task" :zone="zone" />
       <TaskReminder :task-id="task.id" :due-date="task.dueDate" :zone="zone" />
 
       <dl class="task-timestamps">

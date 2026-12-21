@@ -4,6 +4,10 @@ import { invoke } from "@tauri-apps/api/core";
 
 import { systemZone, type Preferences } from "./time";
 import PreferencesForm from "./PreferencesForm.vue";
+import { useBuildInfo } from "./buildInfo";
+import { useUpdates } from "./updates/useUpdates";
+import UpdateSettings from "./updates/UpdateSettings.vue";
+import UpdateNotice from "./updates/UpdateNotice.vue";
 import StartupSettings from "./StartupSettings.vue";
 import DatabaseBackups from "./DatabaseBackups.vue";
 import MainSidebar from "./MainSidebar.vue";
@@ -25,12 +29,16 @@ import type {
   ProjectSelection,
   ProjectShortcut,
 } from "./projects/organization";
+
+const { googleCalendar, releaseVersion: version } = useBuildInfo();
+const updates = useUpdates();
+
 function reconnectCalendar() {
   void invoke("refresh_calendar").catch((failure) =>
     console.error("Calendar refresh failed.", failure),
   );
 }
-onMounted(() => window.addEventListener("online", reconnectCalendar));
+
 onUnmounted(() => window.removeEventListener("online", reconnectCalendar));
 const saved = ref<Preferences>();
 const error = ref("");
@@ -47,11 +55,11 @@ const selection = ref<ProjectSelection>(null);
 const active = computed(() => currentDestination(page.value, selection.value));
 const crmRequest = shallowRef<CrmRequest>();
 const revision = ref(0);
-const restoring = ref(false);
+const databaseBusy = ref(false);
 const timer = setInterval(() => {
   now.value = new Date();
   detected.value = systemZone();
-  if (saved.value && !restoring.value) void refreshUnread();
+  if (saved.value && !databaseBusy.value) void refreshUnread();
 }, 10000);
 onUnmounted(() => {
   clearInterval(timer);
@@ -81,7 +89,7 @@ function handleShortcut(event: KeyboardEvent) {
     event.isComposing ||
     event.altKey ||
     (!event.metaKey && !event.ctrlKey) ||
-    restoring.value ||
+    databaseBusy.value ||
     document.querySelector("dialog[open]")
   )
     return;
@@ -131,6 +139,8 @@ watch([page, shortcutRequest, selection], () => {
 });
 onMounted(() => {
   void load();
+  if (version) void updates.check();
+  if (googleCalendar) window.addEventListener("online", reconnectCalendar);
   window.addEventListener("keydown", handleShortcut);
 });
 </script>
@@ -139,7 +149,7 @@ onMounted(() => {
     <MainSidebar
       :active="active"
       :unread="unread"
-      :restoring="restoring || !saved"
+      :restoring="databaseBusy || !saved"
       :selection="page === 'projects' ? selection : null"
       :projects="projects"
       @go="go"
@@ -152,8 +162,14 @@ onMounted(() => {
         :preferences="saved"
         :now="now"
         :zone="zone"
-        :restoring="restoring"
+        :restoring="databaseBusy"
         @settings="page = 'settings'"
+      />
+      <UpdateNotice
+        v-if="version && saved"
+        :updates="updates"
+        :version="version"
+        :blocked="databaseBusy"
       />
       <main ref="content" :class="'page-' + page">
         <div
@@ -168,7 +184,7 @@ onMounted(() => {
           {{ error }}<button @click="load">Retry</button>
         </div>
         <template v-else-if="saved">
-          <div v-if="page === 'settings'" :inert="restoring">
+          <div v-if="page === 'settings'" :inert="databaseBusy">
             <PreferencesForm
               :key="revision"
               :saved="saved"
@@ -176,13 +192,18 @@ onMounted(() => {
               @saved="saved = $event"
             />
             <StartupSettings />
+            <UpdateSettings
+              v-if="version"
+              :version="version"
+              :updates="updates"
+            />
           </div>
           <DatabaseBackups
             v-if="page === 'settings'"
             :preferences="saved"
             :zone="zone"
+            @maintaining="databaseBusy = $event"
             @restored="reloadWorkspace"
-            @restoring="restoring = $event"
           />
           <KeepAlive :key="revision">
             <ProjectWorkspace
