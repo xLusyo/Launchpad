@@ -60,6 +60,7 @@ export type TaskChange =
     }
   | { action: "edit"; taskId: number; details: TaskDetails }
   | { action: "set_status"; taskId: number; statusId: number }
+  | { action: "set_description"; taskId: number; description: string }
   | MoveTask
   | { action: "set_priority"; taskId: number; priority: Priority }
   | { action: "archive" | "restore"; taskId: number }

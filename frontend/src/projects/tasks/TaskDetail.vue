@@ -1,13 +1,14 @@
 <script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import {
-  computed,
-  nextTick,
-  onBeforeUnmount,
-  onMounted,
-  ref,
-  watch,
-} from "vue";
-import { Archive, ChevronRight, Plus, X } from "lucide-vue-next";
+  AppWindow,
+  Archive,
+  ChevronRight,
+  Maximize,
+  PanelRight,
+  Plus,
+  X,
+} from "lucide-vue-next";
 import { calendar, clock, type Preferences } from "../../time";
 import type { Status } from "../organization";
 import MarkdownDescription from "../advanced/MarkdownDescription.vue";
@@ -18,12 +19,13 @@ import TaskContacts from "../../integrations/TaskContacts.vue";
 import { useBuildInfo } from "../../buildInfo";
 import TaskCalendar from "../../calendar/TaskCalendar.vue";
 import TaskReminder from "../../integrations/TaskReminder.vue";
+import { useTaskAutosave } from "./useTaskAutosave";
+import { useTaskDetailView } from "./useTaskDetailView";
 import {
   priorities,
   type ApplyTaskChange,
   type ChecklistItem,
   type Task,
-  type TaskDetails,
   type TaskTag,
 } from "./tasks";
 
@@ -44,28 +46,30 @@ const props = defineProps<{
 const emit = defineEmits<{ close: []; open: [id: number] }>();
 
 const dialog = ref<HTMLDialogElement>();
+const { view, selectView } = useTaskDetailView();
+const views = [
+  { id: "sidebar", label: "Sidebar", icon: PanelRight },
+  { id: "modal", label: "Modal", icon: AppWindow },
+  { id: "fullscreen", label: "Full screen", icon: Maximize },
+] as const;
 const subtaskTitle = ref("");
 const tagName = ref("");
 const integrationRevision = ref(0);
 
-function taskDetails(task: Task): TaskDetails {
-  return {
-    title: task.title,
-    description: task.description,
-    statusId: task.statusId,
-    priority: task.priority,
-    startDate: task.startDate,
-    dueDate: task.dueDate,
-  };
-}
+const {
+  draft,
+  titleError,
+  dateError,
+  pendingChange,
+  isAutosaving,
+  failed,
+  flush,
+  canLeave,
+  changeStatus,
+  discard,
+} = useTaskAutosave(props);
+const fieldsDisabled = computed(() => props.busy && !isAutosaving.value);
 
-const draft = ref(taskDetails(props.task));
-const hasChanges = computed(() => {
-  const saved = taskDetails(props.task);
-  return (Object.keys(saved) as (keyof TaskDetails)[]).some(
-    (field) => (draft.value[field] || null) !== (saved[field] || null),
-  );
-});
 const completedChildren = computed(() => {
   const done = new Set(
     props.statuses
@@ -84,17 +88,42 @@ watch(
   },
 );
 
-async function save() {
-  const details = {
-    ...draft.value,
-    title: draft.value.title.trim(),
-    startDate: draft.value.startDate || null,
-    dueDate: draft.value.dueDate || null,
-  };
-  if (await props.apply({ action: "edit", taskId: props.task.id, details })) {
-    await nextTick();
-    draft.value = taskDetails(props.task);
+async function leaveTask(childId?: number) {
+  if (!(await canLeave())) return;
+  if (childId !== undefined) emit("open", childId);
+  else emit("close");
+}
+
+async function archive() {
+  if (await canLeave()) {
+    await props.apply({ action: "archive", taskId: props.task.id });
   }
+}
+
+function selectStatus(event: Event) {
+  const select = event.target as HTMLSelectElement;
+  const statusId = Number(select.value);
+  select.value = String(props.task.statusId);
+  return changeStatus(statusId);
+}
+
+function selectPriority(event: Event) {
+  const select = event.target as HTMLSelectElement;
+  const priority = priorities.find(({ value }) => value === select.value);
+  select.value = props.task.priority;
+  if (priority && priority.value !== props.task.priority) {
+    return props.apply({
+      action: "set_priority",
+      taskId: props.task.id,
+      priority: priority.value,
+    });
+  }
+}
+
+function updateDate(field: "startDate" | "dueDate", event: Event) {
+  const input = event.target as HTMLInputElement;
+  if (input.validity.badInput || input.validity.rangeOverflow) return;
+  draft.value[field] = input.value || null;
 }
 
 async function addSubtask() {
@@ -131,37 +160,63 @@ function timestamp(value: string) {
   <dialog
     ref="dialog"
     class="task-detail"
+    :data-view="view"
     aria-labelledby="task-detail-heading"
-    @cancel.prevent="!busy && emit('close')"
+    @cancel.prevent="leaveTask()"
   >
     <header class="task-detail-header">
-      <div>
-        <small>{{
-          parentTitle ? "Subtask of " + parentTitle : "Task details"
-        }}</small>
-        <h2 id="task-detail-heading">{{ task.title }}</h2>
+      <small :title="parentTitle">{{
+        parentTitle ? "Subtask of " + parentTitle : "Task details"
+      }}</small>
+      <div class="task-detail-views" role="group" aria-label="Task layout">
+        <button
+          v-for="option in views"
+          :key="option.id"
+          type="button"
+          :title="option.label"
+          :aria-label="option.label"
+          :aria-pressed="view === option.id"
+          @click="selectView(option.id)"
+        >
+          <component :is="option.icon" aria-hidden="true" />
+        </button>
       </div>
       <button
         type="button"
         class="icon-button"
         aria-label="Close task"
-        :disabled="busy"
-        @click="emit('close')"
+        autofocus
+        :disabled="fieldsDisabled"
+        @click="leaveTask()"
       >
         <X />
       </button>
+      <h2 id="task-detail-heading" :title="task.title">{{ task.title }}</h2>
     </header>
     <div class="task-detail-body">
       <p v-if="error" role="alert" class="project-error">{{ error }}</p>
-      <form class="task-fields" @submit.prevent="save">
-        <fieldset :disabled="busy">
+      <div class="task-fields">
+        <fieldset :disabled="fieldsDisabled">
           <label class="task-field task-field-wide"
             >Title
-            <input v-model="draft.title" maxlength="200" required />
+            <input
+              v-model="draft.title"
+              maxlength="200"
+              required
+              :aria-invalid="!!titleError"
+              @keydown.enter.prevent="flush()"
+            />
+            <span v-if="titleError" role="alert" class="project-error">{{
+              titleError
+            }}</span>
           </label>
           <label class="task-field"
             >Status
-            <select v-model.number="draft.statusId">
+            <select
+              :value="task.statusId"
+              :disabled="busy"
+              @change="selectStatus"
+            >
               <option
                 v-for="status in statuses"
                 :key="status.id"
@@ -173,7 +228,11 @@ function timestamp(value: string) {
           </label>
           <label class="task-field"
             >Priority
-            <select v-model="draft.priority">
+            <select
+              :value="task.priority"
+              :disabled="busy"
+              @change="selectPriority"
+            >
               <option
                 v-for="priority in priorities"
                 :key="priority.value"
@@ -186,7 +245,8 @@ function timestamp(value: string) {
           <label class="task-field"
             >Start date
             <input
-              v-model="draft.startDate"
+              :value="draft.startDate"
+              @input="updateDate('startDate', $event)"
               type="date"
               min="0001-01-01"
               max="9999-12-31"
@@ -195,21 +255,45 @@ function timestamp(value: string) {
           <label class="task-field"
             >Due date
             <input
-              v-model="draft.dueDate"
+              :value="draft.dueDate"
+              @input="updateDate('dueDate', $event)"
               type="date"
               :min="draft.startDate || '0001-01-01'"
               max="9999-12-31"
             />
           </label>
+          <span
+            v-if="dateError"
+            class="task-field-wide project-error"
+            role="alert"
+            >{{ dateError }}</span
+          >
           <MarkdownDescription v-model="draft.description" />
         </fieldset>
-        <button
-          class="primary"
-          :disabled="busy || !hasChanges || !draft.title.trim()"
-        >
-          Save changes
-        </button>
-      </form>
+        <div class="advanced-actions">
+          <small role="status" class="advanced-help">
+            <template v-if="failed">Changes not saved.</template>
+            <template v-else-if="pendingChange || isAutosaving"
+              >Saving…</template
+            >
+            <template v-else-if="titleError || dateError"
+              >Some changes need attention.</template
+            >
+            <template v-else>Changes save automatically.</template>
+          </small>
+          <button v-if="failed" type="button" :disabled="busy" @click="flush">
+            Retry
+          </button>
+          <button
+            v-if="failed || titleError || dateError"
+            type="button"
+            :disabled="busy"
+            @click="discard"
+          >
+            Discard unsaved changes
+          </button>
+        </div>
+      </div>
 
       <section v-if="task.parentTaskId === null" class="task-detail-section">
         <h3>
@@ -223,8 +307,8 @@ function timestamp(value: string) {
             <button
               type="button"
               class="task-child-link"
-              :disabled="busy || hasChanges"
-              @click="emit('open', child.id)"
+              :disabled="fieldsDisabled"
+              @click="leaveTask(child.id)"
             >
               <span>{{ child.title }}</span>
               <span class="task-child-status">{{
@@ -294,7 +378,8 @@ function timestamp(value: string) {
           </button>
         </form>
       </section>
-
+    </div>
+    <div class="task-detail-extras">
       <TaskAdvanced
         :task="task"
         :revision="integrationRevision"
@@ -339,7 +424,7 @@ function timestamp(value: string) {
         type="button"
         class="project-button"
         :disabled="busy"
-        @click="apply({ action: 'archive', taskId: task.id })"
+        @click="archive"
       >
         <Archive /> Archive
         {{ task.parentTaskId === null ? "task" : "subtask" }}

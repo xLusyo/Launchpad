@@ -175,6 +175,43 @@ async fn validates_dates_and_status_scope_and_tracks_completion() {
 }
 
 #[tokio::test]
+async fn saves_and_clears_only_the_description_of_an_active_task() {
+    let fixture = Fixture::new().await;
+    let parent = fixture.create("Release", None).await;
+    let id = fixture.create("Review", Some(parent)).await;
+    let completed = fixture
+        .change(Change::SetStatus {
+            task_id: id,
+            status_id: fixture.done,
+        })
+        .await
+        .unwrap();
+    let describe = |description: &str| Change::SetDescription {
+        task_id: id,
+        description: description.into(),
+    };
+    let text = "## Notes\n\tReview changes  ";
+    fixture.change(describe(text)).await.unwrap();
+    assert!(fixture.change(describe("bad\0text")).await.is_err());
+    assert!(fixture.change(describe(&"a".repeat(20001))).await.is_err());
+    let snapshot = repository::get(&fixture.pool, fixture.list).await.unwrap();
+    let saved = task(&snapshot, id);
+    assert_eq!(saved.description, text);
+    assert_eq!(saved.title, "Review");
+    assert_eq!(saved.status_id, fixture.done);
+    assert_eq!(saved.completed_at, task(&completed, id).completed_at);
+    assert_eq!(task(&snapshot, parent).description, "");
+
+    let cleared = fixture.change(describe("")).await.unwrap();
+    assert_eq!(task(&cleared, id).description, "");
+    fixture
+        .change(Change::Archive { task_id: id })
+        .await
+        .unwrap();
+    assert!(fixture.change(describe("Archived")).await.is_err());
+}
+
+#[tokio::test]
 async fn archives_subtrees_without_losing_independent_archive_state() {
     let fixture = Fixture::new().await;
     let parent = fixture.create("Launch", None).await;

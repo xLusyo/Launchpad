@@ -1,6 +1,6 @@
 use super::{
     advanced::{self, activity, dependencies, recurrence, templates, time},
-    details::validate_label,
+    details::{validate_description, validate_label},
     ordering, related, Change, Details, TaskList,
 };
 use crate::integrations::automation::{self, Trigger};
@@ -329,6 +329,7 @@ pub(super) async fn update_active(
 ) -> Result<(), String> {
     let task_id = match &change {
         Change::Edit { task_id, .. }
+        | Change::SetDescription { task_id, .. }
         | Change::SetStatus { task_id, .. }
         | Change::Move { task_id, .. }
         | Change::SetPriority { task_id, .. }
@@ -348,6 +349,16 @@ pub(super) async fn update_active(
     match change {
         Change::Edit { details, .. } => {
             edit(connection, list_id, task_id, placement, &details).await?
+        }
+        Change::SetDescription { description, .. } => {
+            validate_description(&description)?;
+            sqlx::query("UPDATE project_tasks SET description = ? WHERE id = ?")
+                .bind(description)
+                .bind(task_id)
+                .execute(&mut *connection)
+                .await
+                .map_err(database_error)?;
+            activity::record(connection, task_id, "Description edited", None).await?;
         }
         Change::SetStatus { status_id, .. } => {
             let position = placement

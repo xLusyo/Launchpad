@@ -99,6 +99,10 @@ pub enum Change {
         task_id: i64,
         status_id: i64,
     },
+    SetDescription {
+        task_id: i64,
+        description: String,
+    },
     Move {
         task_id: i64,
         status_id: i64,

@@ -32,17 +32,21 @@ pub(super) fn is_calendar_date(value: &str) -> bool {
     year > 0 && (1..=max_day).contains(&day)
 }
 
+pub(super) fn validate_description(description: &str) -> Result<(), String> {
+    if description.chars().count() > 20000
+        || description
+            .chars()
+            .any(|character| character.is_control() && !matches!(character, '\t' | '\n' | '\r'))
+    {
+        return Err("Enter a description of up to 20,000 characters.".into());
+    }
+    Ok(())
+}
+
 impl Details {
     pub(super) fn validate(&self) -> Result<(), String> {
         validate_label(self.title.trim(), "Task title", 200)?;
-        if self.description.chars().count() > 20000
-            || self
-                .description
-                .chars()
-                .any(|character| character.is_control() && !matches!(character, '\t' | '\n' | '\r'))
-        {
-            return Err("Enter a description of up to 20,000 characters.".into());
-        }
+        validate_description(&self.description)?;
         if [&self.start_date, &self.due_date]
             .into_iter()
             .flatten()
